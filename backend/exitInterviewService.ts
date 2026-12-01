@@ -1423,7 +1423,7 @@ export function generateExitReportXlsx(
     'Nhóm thâm niên',
     'Trạng thái phân loại'
   ];
-  const s2Rows = [
+  const s2Rows: Array<{ r: number; ht?: number; cells: Array<{ c: number; v: string | number; s: number }> }> = [
     {
       r: 1,
       ht: 30,
