@@ -28,6 +28,8 @@ import {
   DEFAULT_LABOR_LAW_ITEMS,
   DEFAULT_INTERNAL_REGULATION_ITEMS,
 } from "./src/data/hrKnowledgeDefaults.js";
+import { createExitInterviewRouter } from "./backend/exitInterviewRouter.js";
+import { createTrainingRouter } from "./backend/trainingRouter.js";
 
 dotenv.config();
 if (!process.env.HR_ALLOW_LEGACY_TEST_ACCOUNTS && process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
@@ -70,6 +72,9 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// Module: Phân loại Phỏng vấn Nghỉ việc & Dashboard Báo cáo (Exit Interview Classifier & Dashboard)
+app.use("/api/exit-interviews", createExitInterviewRouter());
 
 // -------------------------------------------------------------
 // DỮ LIỆU BẢNG TÍNH MÔ PHỎNG (SHEETS IN-MEMORY DATABASE)
@@ -874,7 +879,7 @@ let tieuChuanLuong = [
     moTa: "Giám sát vận hành bếp bậc IV",
     capNhatLuc: "2026-09-15T08:00:00.000Z",
   },
-  // 7. Quản Lý & Điều Hành
+  // 7. Quản Lý & Điều Hành (Không áp dụng Trợ cấp gia đình, Thưởng chuyên cần, Thưởng sáng kiến)
   {
     id: "TCL_QL_01",
     congViec: "Quản Lý & Điều Hành",
@@ -888,11 +893,11 @@ let tieuChuanLuong = [
     phuCapKinhDoanh: "Thủ công",
     phuCapNangNhoc: "Thủ công",
     troCapTayNghe: 0,
-    troCapGiaDinh: 150000,
-    thuongChuyenCan: 200000,
-    thuongSangKien: 200000,
-    phuCapCoDinh: 5050000,
-    moTa: "Trưởng phòng phụ trách bộ phận/phòng ban nghiệp vụ",
+    troCapGiaDinh: 0,
+    thuongChuyenCan: 0,
+    thuongSangKien: 0,
+    phuCapCoDinh: 4500000,
+    moTa: "Trưởng phòng phụ trách bộ phận/phòng ban nghiệp vụ (Không áp dụng TC Gia đình, Thưởng CC, Thưởng SK)",
     capNhatLuc: "2026-09-15T08:00:00.000Z",
   },
   {
@@ -908,11 +913,11 @@ let tieuChuanLuong = [
     phuCapKinhDoanh: "Thủ công",
     phuCapNangNhoc: "Thủ công",
     troCapTayNghe: 0,
-    troCapGiaDinh: 150000,
-    thuongChuyenCan: 200000,
-    thuongSangKien: 200000,
-    phuCapCoDinh: 6150000,
-    moTa: "Giám đốc phụ trách điều hành khối/trung tâm",
+    troCapGiaDinh: 0,
+    thuongChuyenCan: 0,
+    thuongSangKien: 0,
+    phuCapCoDinh: 5600000,
+    moTa: "Giám đốc phụ trách điều hành khối/trung tâm (Không áp dụng TC Gia đình, Thưởng CC, Thưởng SK)",
     capNhatLuc: "2026-09-15T08:00:00.000Z",
   },
   {
@@ -928,11 +933,11 @@ let tieuChuanLuong = [
     phuCapKinhDoanh: "Thủ công",
     phuCapNangNhoc: "Thủ công",
     troCapTayNghe: 0,
-    troCapGiaDinh: 150000,
-    thuongChuyenCan: 200000,
-    thuongSangKien: 200000,
-    phuCapCoDinh: 7250000,
-    moTa: "Phó Tổng Giám đốc điều hành ban lãnh đạo công ty",
+    troCapGiaDinh: 0,
+    thuongChuyenCan: 0,
+    thuongSangKien: 0,
+    phuCapCoDinh: 6700000,
+    moTa: "Phó Tổng Giám đốc điều hành ban lãnh đạo công ty (Không áp dụng TC Gia đình, Thưởng CC, Thưởng SK)",
     capNhatLuc: "2026-09-15T08:00:00.000Z",
   },
   {
@@ -948,11 +953,11 @@ let tieuChuanLuong = [
     phuCapKinhDoanh: "Thủ công",
     phuCapNangNhoc: "Thủ công",
     troCapTayNghe: 0,
-    troCapGiaDinh: 150000,
-    thuongChuyenCan: 200000,
-    thuongSangKien: 200000,
-    phuCapCoDinh: 1050000,
-    moTa: "Quản lý vận hành các đơn vị điểm kinh doanh theo phân vùng",
+    troCapGiaDinh: 0,
+    thuongChuyenCan: 0,
+    thuongSangKien: 0,
+    phuCapCoDinh: 500000,
+    moTa: "Quản lý vận hành các đơn vị điểm kinh doanh theo phân vùng (Không áp dụng TC Gia đình, Thưởng CC, Thưởng SK)",
     capNhatLuc: "2026-09-15T08:00:00.000Z",
   },
 ];
@@ -976,24 +981,96 @@ let emailLogs: Array<{
   }
 ];
 
-// Hàm tìm lương tiêu chuẩn theo chức vụ và công việc
-function timLuongTheoChucVu(chucVu: string, congViec?: string) {
+// Lưu/Tải bền vững bảng Tiêu Chuẩn Lương vào đĩa (data/tieu-chuan-luong.json)
+const TIEU_CHUAN_LUONG_FILE = path.resolve(process.cwd(), "data", "tieu-chuan-luong.json");
+
+const EXCLUDED_BONUS_POSITIONS = new Set([
+  "trưởng phòng",
+  "giám đốc",
+  "phó tổng giám đốc",
+  "quản lý vùng",
+]);
+
+function normalizeTieuChuanBonusPolicy(item: any) {
+  const pos = String(item?.chucVu || "").trim().toLowerCase();
+  if (!EXCLUDED_BONUS_POSITIONS.has(pos)) return item;
+  const pcChucVu = Number(item.phuCapChucVu) || 0;
+  const pcDienThoai = Number(item.phuCapDienThoai) || 0;
+  const tcTayNghe = Number(item.troCapTayNghe) || 0;
+  return {
+    ...item,
+    troCapGiaDinh: 0,
+    thuongChuyenCan: 0,
+    thuongSangKien: 0,
+    phuCapCoDinh: pcChucVu + pcDienThoai + tcTayNghe,
+  };
+}
+
+function loadPersistedTieuChuanLuong() {
+  try {
+    if (fs.existsSync(TIEU_CHUAN_LUONG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(TIEU_CHUAN_LUONG_FILE, "utf8"));
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        tieuChuanLuong = parsed.map(normalizeTieuChuanBonusPolicy);
+      }
+    }
+  } catch (err) {
+    console.warn("[TieuChuanLuong] Could not load persisted file:", (err as Error).message);
+  }
+}
+
+function persistTieuChuanLuong() {
+  try {
+    fs.mkdirSync(path.dirname(TIEU_CHUAN_LUONG_FILE), { recursive: true });
+    fs.writeFileSync(TIEU_CHUAN_LUONG_FILE, JSON.stringify(tieuChuanLuong, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[TieuChuanLuong] Could not persist file:", (err as Error).message);
+  }
+}
+
+loadPersistedTieuChuanLuong();
+
+// Hàm tìm lương tiêu chuẩn theo chức vụ, công việc và thẩm quyền
+function timLuongTheoChucVu(chucVu: string, congViec?: string, thamQuyen?: string) {
   const normalizedPos = (chucVu || "").toLowerCase().trim();
   const normalizedJob = (congViec || "").toLowerCase().trim();
+  const normalizedAuth = (thamQuyen || "").toLowerCase().trim();
 
-  // Ưu tiên khớp cả công việc và chức vụ
-  let match = tieuChuanLuong.find((t) => {
-    const jobMatch = !normalizedJob || t.congViec.toLowerCase() === normalizedJob || normalizedJob.includes(t.congViec.toLowerCase());
-    const posMatch = t.chucVu.toLowerCase() === normalizedPos;
-    return jobMatch && posMatch;
-  });
+  const jobMatchOf = (t: any) =>
+    !normalizedJob ||
+    (t.congViec || "").toLowerCase() === normalizedJob ||
+    normalizedJob.includes((t.congViec || "").toLowerCase());
+  const posMatchOf = (t: any) => (t.chucVu || "").toLowerCase() === normalizedPos;
+  const authOf = (t: any) => (t.thamQuyen || "").toLowerCase().trim();
+
+  let match: any = undefined;
+
+  // 1. Nếu có thẩm quyền: ưu tiên dòng khớp cả công việc + chức vụ + thẩm quyền, rồi chức vụ + thẩm quyền
+  if (normalizedAuth) {
+    match = tieuChuanLuong.find((t) => jobMatchOf(t) && posMatchOf(t) && authOf(t) === normalizedAuth);
+    if (!match) {
+      match = tieuChuanLuong.find((t) => posMatchOf(t) && authOf(t) === normalizedAuth);
+    }
+  }
+
+  // 2. Ưu tiên khớp cả công việc và chức vụ (dòng chuẩn chung không có thẩm quyền trước)
+  if (!match) {
+    match = tieuChuanLuong.find((t) => jobMatchOf(t) && posMatchOf(t) && !authOf(t));
+  }
+  if (!match) {
+    match = tieuChuanLuong.find((t) => jobMatchOf(t) && posMatchOf(t));
+  }
+
+  if (!match) {
+    match = tieuChuanLuong.find((t) => posMatchOf(t) && !authOf(t));
+  }
 
   if (!match) {
     match = tieuChuanLuong.find(
       (t) =>
-        t.chucVu.toLowerCase() === normalizedPos ||
-        normalizedPos.includes(t.chucVu.toLowerCase()) ||
-        t.chucVu.toLowerCase().includes(normalizedPos)
+        (t.chucVu || "").toLowerCase() === normalizedPos ||
+        normalizedPos.includes((t.chucVu || "").toLowerCase()) ||
+        (t.chucVu || "").toLowerCase().includes(normalizedPos)
     );
   }
 
@@ -1004,10 +1081,10 @@ function timLuongTheoChucVu(chucVu: string, congViec?: string) {
       phuCapCoDinh: match.phuCapCoDinh,
       phuCapChucVu: match.phuCapChucVu || 0,
       phuCapDienThoai: match.phuCapDienThoai || 0,
-      troCapTayNghe: match.troCapTayNghe || 0,
-      troCapGiaDinh: match.troCapGiaDinh || 150000,
-      thuongChuyenCan: match.thuongChuyenCan || 200000,
-      thuongSangKien: match.thuongSangKien || 0,
+      troCapTayNghe: match.troCapTayNghe ?? 0,
+      troCapGiaDinh: match.troCapGiaDinh ?? 150000,
+      thuongChuyenCan: match.thuongChuyenCan ?? 200000,
+      thuongSangKien: match.thuongSangKien ?? 0,
       matchedChucVu: match.chucVu,
       matchedCongViec: match.congViec,
     };
@@ -1177,6 +1254,7 @@ const memoryDraftStore = {
 const getDraftStore = () => firestoreConfigured() ? draftStore : memoryDraftStore;
 
 app.use('/api/hrm',requirePersonnelSession,createHrmRouter(()=>userAccounts));
+app.use('/api/training',requirePersonnelSession,createTrainingRouter());
 app.use('/api/drafts',requirePersonnelSession,(_req,res,next) => {
   res.setHeader('Cache-Control','no-store');
   next();
@@ -1406,6 +1484,7 @@ app.get("/api/auth/me", requirePersonnelSession, async (req, res) => {
     phone: matchedUser?.phone || "",
     role: resolvedRole,
     hrmRole: resolvedHrmRole,
+    trainingRole: matchedUser?.trainingRole,
     displayName: getRoleDisplayName(resolvedHrmRole, isAdmin),
     employeeCode: matchedUser?.employeeCode || matchedUser?.username,
     department: matchedUser?.department,
@@ -1487,6 +1566,7 @@ app.post("/api/auth/login", async (req, res) => {
       employeeCode:account.employeeCode || account.username,
       department:account.department,
       hrmRole:resolvedHrmRole,
+      trainingRole:account.trainingRole,
       contactEmail:account.contactEmail || account.email,
       sessionToken: createSession({id:account.id,email:account.email,role:resolvedRole}),
     };
@@ -1740,6 +1820,7 @@ app.post("/api/admin/users", (req, res) => {
       phone: phone ? String(phone).trim() : undefined,
       role: resolvedRole,
       hrmRole: resolvedHrmRole,
+      trainingRole: req.body.trainingRole || undefined,
       status: "active",
       createdAt: new Date().toISOString(),
     };
@@ -1802,7 +1883,7 @@ app.put("/api/admin/users/:id", (req, res) => {
       return res.status(404).json({ error: `Không tìm thấy tài khoản với mã: ${id}` });
     }
 
-    const { fullName, email, password, role, hrmRole, status, phone } = req.body;
+    const { fullName, email, password, role, hrmRole, trainingRole, status, phone } = req.body;
 
     if (fullName) account.fullName = String(fullName).trim();
     if (phone !== undefined) account.phone = String(phone).trim();
@@ -1843,6 +1924,12 @@ app.put("/api/admin/users/:id", (req, res) => {
       }
     } else if (hrmRole) {
       account.hrmRole = hrmRole;
+    }
+
+    if (trainingRole === "") {
+      delete account.trainingRole;
+    } else if (trainingRole) {
+      account.trainingRole = trainingRole;
     }
 
     if (status === "active" || status === "locked") {
@@ -2336,6 +2423,7 @@ app.post("/api/sheets/tieu-chuan-luong", (req, res) => {
       id,
       congViec,
       chucVu,
+      thamQuyen,
       luongCoBan,
       phuCapChucVu,
       phuCapDienThoai,
@@ -2355,17 +2443,27 @@ app.post("/api/sheets/tieu-chuan-luong", (req, res) => {
       return res.status(400).json({ error: "Tên chức vụ và lương cơ bản là bắt buộc." });
     }
 
-    const existingIndex = tieuChuanLuong.findIndex((t) => t.id === id || t.chucVu.toLowerCase() === chucVu.toLowerCase());
-    const existing = existingIndex >= 0 ? tieuChuanLuong[existingIndex] : null;
+    const cleanJob = String(congViec || "").trim().toLowerCase();
+    const cleanPos = String(chucVu || "").trim().toLowerCase();
+    const cleanAuth = String(thamQuyen || "").trim().toLowerCase();
+
+    const existingIndex = tieuChuanLuong.findIndex((t: any) =>
+      t.id === id ||
+      ((t.congViec || "").trim().toLowerCase() === cleanJob &&
+        (t.chucVu || "").trim().toLowerCase() === cleanPos &&
+        (t.thamQuyen || "").trim().toLowerCase() === cleanAuth)
+    );
+    const existing: any = existingIndex >= 0 ? tieuChuanLuong[existingIndex] : null;
 
     const computedPhuCapCoDinh = phuCapCoDinh !== undefined
       ? Number(phuCapCoDinh) || 0
       : ((Number(phuCapChucVu) || 0) + (Number(phuCapDienThoai) || 0) + (Number(troCapTayNghe) || 0) + (Number(troCapGiaDinh) || 150000) + (Number(thuongChuyenCan) || 200000) + (Number(thuongSangKien) || 0));
 
-    const item = {
+    const item: any = {
       id: id || existing?.id || `TCL_${Date.now()}`,
       congViec: congViec || existing?.congViec || "Công việc chuyên môn",
       chucVu: chucVu.trim(),
+      thamQuyen: thamQuyen !== undefined ? String(thamQuyen).trim() : (existing?.thamQuyen || ""),
       luongCoBan: Number(luongCoBan) || 0,
       phuCapChucVu: phuCapChucVu !== undefined ? Number(phuCapChucVu) || 0 : (existing?.phuCapChucVu || 0),
       phuCapDienThoai: phuCapDienThoai !== undefined ? Number(phuCapDienThoai) || 0 : (existing?.phuCapDienThoai || 0),
@@ -2374,22 +2472,24 @@ app.post("/api/sheets/tieu-chuan-luong", (req, res) => {
       anToanVeSinhVien: anToanVeSinhVien || existing?.anToanVeSinhVien || "Thủ công",
       phuCapKinhDoanh: phuCapKinhDoanh || existing?.phuCapKinhDoanh || "Thủ công",
       phuCapNangNhoc: phuCapNangNhoc || existing?.phuCapNangNhoc || "Thủ công",
-      troCapTayNghe: troCapTayNghe !== undefined ? Number(troCapTayNghe) || 0 : (existing?.troCapTayNghe || 0),
-      troCapGiaDinh: troCapGiaDinh !== undefined ? Number(troCapGiaDinh) || 0 : (existing?.troCapGiaDinh || 150000),
-      thuongChuyenCan: thuongChuyenCan !== undefined ? Number(thuongChuyenCan) || 0 : (existing?.thuongChuyenCan || 200000),
-      thuongSangKien: thuongSangKien !== undefined ? Number(thuongSangKien) || 0 : (existing?.thuongSangKien || 0),
+      troCapTayNghe: troCapTayNghe !== undefined ? Number(troCapTayNghe) || 0 : (existing?.troCapTayNghe ?? 0),
+      troCapGiaDinh: troCapGiaDinh !== undefined ? Number(troCapGiaDinh) || 0 : (existing?.troCapGiaDinh ?? 150000),
+      thuongChuyenCan: thuongChuyenCan !== undefined ? Number(thuongChuyenCan) || 0 : (existing?.thuongChuyenCan ?? 200000),
+      thuongSangKien: thuongSangKien !== undefined ? Number(thuongSangKien) || 0 : (existing?.thuongSangKien ?? 0),
       phuCapCoDinh: computedPhuCapCoDinh,
       moTa: moTa || existing?.moTa || "",
       capNhatLuc: new Date().toISOString(),
     };
 
+    const normalizedItem = normalizeTieuChuanBonusPolicy(item);
     if (existingIndex >= 0) {
-      tieuChuanLuong[existingIndex] = item;
+      tieuChuanLuong[existingIndex] = normalizedItem;
     } else {
-      tieuChuanLuong.push(item);
+      tieuChuanLuong.push(normalizedItem);
     }
 
-    res.json({ success: true, data: item, list: tieuChuanLuong });
+    persistTieuChuanLuong();
+    res.json({ success: true, data: normalizedItem, list: tieuChuanLuong });
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
@@ -2425,10 +2525,11 @@ app.post("/api/sheets/tieu-chuan-luong/batch", (req, res) => {
         ? Number(raw.phuCapCoDinh) || 0
         : (phuCapChucVu + phuCapDienThoai + troCapTayNghe + troCapGiaDinh + thuongChuyenCan + thuongSangKien);
 
-      return {
+      return normalizeTieuChuanBonusPolicy({
         id: raw.id || `TCL_SYNC_${Date.now()}_${index}`,
         congViec: String(raw.congViec || 'Khác').trim(),
         chucVu,
+        thamQuyen: String(raw.thamQuyen || '').trim(),
         luongCoBan,
         phuCapChucVu,
         phuCapDienThoai,
@@ -2444,7 +2545,7 @@ app.post("/api/sheets/tieu-chuan-luong/batch", (req, res) => {
         phuCapCoDinh: computedPhuCapCoDinh,
         moTa: raw.moTa || `Tiêu chuẩn lương cho ${chucVu}`,
         capNhatLuc: new Date().toISOString(),
-      };
+      });
     }).filter(item => Boolean(item.chucVu));
 
     if (sanitizedItems.length === 0) {
@@ -2457,7 +2558,11 @@ app.post("/api/sheets/tieu-chuan-luong/batch", (req, res) => {
       // Merge mode: update if exists (by chucVu or id), append if not
       for (const item of sanitizedItems) {
         const idx = tieuChuanLuong.findIndex(
-          t => t.id === item.id || t.chucVu.toLowerCase() === item.chucVu.toLowerCase()
+          (t: any) =>
+            t.id === item.id ||
+            ((t.congViec || '').toLowerCase() === (item.congViec || '').toLowerCase() &&
+              (t.chucVu || '').toLowerCase() === item.chucVu.toLowerCase() &&
+              (t.thamQuyen || '').toLowerCase() === (item.thamQuyen || '').toLowerCase())
         );
         if (idx >= 0) {
           tieuChuanLuong[idx] = { ...tieuChuanLuong[idx], ...item };
@@ -2467,9 +2572,10 @@ app.post("/api/sheets/tieu-chuan-luong/batch", (req, res) => {
       }
     }
 
+    persistTieuChuanLuong();
     res.json({
       success: true,
-      message: `Đã đồng bộ ${sanitizedItems.length} tiêu chuẩn lương thành công (chế độ: ${mode === 'replace' ? 'Ghi đè' : 'Gộp/Cập nhật'}).`,
+      message: `Đã lưu thành công ${sanitizedItems.length} tiêu chuẩn lương vào hệ thống (chế độ: ${mode === 'replace' ? 'Lưu toàn bộ' : 'Gộp/Cập nhật'}).`,
       totalCount: tieuChuanLuong.length,
       list: tieuChuanLuong,
     });
@@ -2487,6 +2593,7 @@ app.delete("/api/sheets/tieu-chuan-luong/:id", (req, res) => {
 
   const { id } = req.params;
   tieuChuanLuong = tieuChuanLuong.filter((t) => t.id !== id);
+  persistTieuChuanLuong();
   res.json({ success: true, list: tieuChuanLuong });
 });
 
@@ -3160,8 +3267,8 @@ function buildPersonnelRecord(body: any, userEmail: string) {
     throw new Error("Email cá nhân chưa đúng định dạng.");
   }
 
-  // Tra cứu Sheet "TieuChuanLuong" dựa theo chức vụ/công việc
-  const salaryLookup = timLuongTheoChucVu(chucVu || "", congViecDuKien || "");
+  // Tra cứu Sheet "TieuChuanLuong" dựa theo chức vụ/công việc/thẩm quyền
+  const salaryLookup = timLuongTheoChucVu(chucVu || "", congViecDuKien || "", thamQuyen || "");
   
   // Quy định: Nếu vị trí không nằm trong bảng tiêu chuẩn, hoặc client đánh dấu nhập thủ công
   const isManualSalary = body.isManualSalary !== undefined 
@@ -3605,6 +3712,7 @@ app.get("/api/export/tieu-chuan-luong/csv", (req, res) => {
       "Mã Vị Trí",
       "Công Việc",
       "Chức Vụ",
+      "Thẩm Quyền",
       "Lương Cơ Bản (VNĐ)",
       "Phụ Cấp Chức Vụ (VNĐ)",
       "Phụ Cấp Điện Thoại (VNĐ)",
@@ -3628,10 +3736,11 @@ app.get("/api/export/tieu-chuan-luong/csv", (req, res) => {
       return `"${s}"`;
     };
 
-    const rows = tieuChuanLuong.map((item) => [
+    const rows = tieuChuanLuong.map((item: any) => [
       escapeCsv(item.id),
       escapeCsv(item.congViec),
       escapeCsv(item.chucVu),
+      escapeCsv(item.thamQuyen || ""),
       escapeCsv(item.luongCoBan),
       escapeCsv(item.phuCapChucVu || 0),
       escapeCsv(item.phuCapDienThoai || 0),
@@ -3748,6 +3857,13 @@ async function startServer() {
   };
   process.on("SIGTERM", handleShutdown);
   process.on("SIGINT", handleShutdown);
+
+  process.on("uncaughtException", (err) => {
+    console.error("[UNCAUGHT EXCEPTION]", err);
+  });
+  process.on("unhandledRejection", (reason) => {
+    console.error("[UNHANDLED REJECTION]", reason);
+  });
 }
 
 if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {

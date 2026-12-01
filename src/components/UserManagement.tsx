@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { UserProfile, SystemUserAccount, HrmSubRole } from '../types';
+import { UserProfile, SystemUserAccount, HrmSubRole, TrainingAccessRole } from '../types';
 import { safeFetchJson } from '../utils/apiHelper';
 import {
   Users,
@@ -610,6 +610,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
   const [newFullName, setNewFullName] = useState('');
   const [newRole, setNewRole] = useState<'admin' | 'employee'>('employee');
   const [newHrmRole, setNewHrmRole] = useState<HrmSubRole>('nhan_vien_tuyen_dung');
+  const [newTrainingRole, setNewTrainingRole] = useState<TrainingAccessRole | ''>('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -621,6 +622,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
   const [editPassword, setEditPassword] = useState('');
   const [editRole, setEditRole] = useState<'admin' | 'employee'>('employee');
   const [editHrmRole, setEditHrmRole] = useState<HrmSubRole>('nhan_vien_tuyen_dung');
+  const [editTrainingRole, setEditTrainingRole] = useState<TrainingAccessRole | ''>('');
   const [editStatus, setEditStatus] = useState<'active' | 'locked'>('active');
 
   const showNotify = (type: 'success' | 'error', message: string) => {
@@ -1046,6 +1048,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
             fullName: newFullName.trim(),
             role: newHrmRole === 'admin' ? 'admin' : newRole,
             hrmRole: newHrmRole,
+            trainingRole: newTrainingRole || undefined,
           }),
         }
       );
@@ -1064,6 +1067,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
       setNewFullName('');
       setNewRole('employee');
       setNewHrmRole('nhan_vien_tuyen_dung');
+      setNewTrainingRole('');
     } catch (err) {
       showNotify('error', (err as Error).message);
     } finally {
@@ -1079,6 +1083,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
     setEditPassword('');
     setEditRole(user.role);
     setEditHrmRole(resolveAccountRoleKey(user));
+    setEditTrainingRole(user.trainingRole || '');
     setEditStatus(user.status);
   };
 
@@ -1094,6 +1099,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
         phone: editPhone.trim(),
         role: editHrmRole === 'admin' ? 'admin' : editRole,
         hrmRole: editHrmRole,
+        trainingRole: editTrainingRole,
         status: editStatus,
       };
       if (editPassword.trim()) {
@@ -2560,6 +2566,25 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                 </select>
               </div>
 
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">
+                  Vai trò phân hệ Đào Tạo (L&amp;D) — Tùy chọn
+                </label>
+                <select
+                  value={newTrainingRole}
+                  onChange={(e) => setNewTrainingRole(e.target.value as TrainingAccessRole | '')}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white font-medium"
+                >
+                  <option value="">Tự động theo vai trò HR_SCAN (Khuyến nghị)</option>
+                  <option value="admin">Quản trị viên Đào tạo (Toàn quyền L&amp;D)</option>
+                  <option value="training_admin">Nhân viên đào tạo (L&amp;D)</option>
+                  <option value="manager">Trưởng phòng ban (Theo dõi phòng ban)</option>
+                  <option value="trainer">Giảng viên (Điểm danh &amp; Chấm điểm)</option>
+                  <option value="trainee">Học viên (Cổng học tập cá nhân)</option>
+                  <option value="management">Ban Giám Đốc (Báo cáo KPI &amp; Điều hành)</option>
+                </select>
+              </div>
+
               <div className="pt-3 border-t border-slate-200 flex justify-end gap-2.5">
                 <button
                   type="button"
@@ -2699,6 +2724,25 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                     <option value="locked">Khóa tài khoản</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">
+                  Vai trò phân hệ Đào Tạo (L&amp;D) — Tùy chọn
+                </label>
+                <select
+                  value={editTrainingRole}
+                  onChange={(e) => setEditTrainingRole(e.target.value as TrainingAccessRole | '')}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white"
+                >
+                  <option value="">Tự động theo vai trò HR_SCAN (Khuyến nghị)</option>
+                  <option value="admin">Quản trị viên Đào tạo (Toàn quyền L&amp;D)</option>
+                  <option value="training_admin">Nhân viên đào tạo (L&amp;D)</option>
+                  <option value="manager">Trưởng phòng ban (Theo dõi phòng ban)</option>
+                  <option value="trainer">Giảng viên (Điểm danh &amp; Chấm điểm)</option>
+                  <option value="trainee">Học viên (Cổng học tập cá nhân)</option>
+                  <option value="management">Ban Giám Đốc (Báo cáo KPI &amp; Điều hành)</option>
+                </select>
               </div>
 
               <div className="pt-3 border-t border-slate-200 flex justify-end gap-2.5">

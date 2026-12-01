@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import type {
   BatchEmployeeDraft,
   EmployeeDocumentGroup,
@@ -7,6 +7,7 @@ import type {
   ThanhVienGiaDinh,
   ThanhVienHoGiaDinh,
 } from '../types';
+import type { RecruitmentHealthRegItem } from './HealthCheckStandardsManager';
 import {
   findBatchDuplicateCCCD,
   findSystemDuplicateCCCD,
@@ -14,23 +15,20 @@ import {
 } from '../utils/duplicateCheck';
 import {
   AlertTriangle,
+  Building2,
+  Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  FileText,
+  Database,
   GraduationCap,
   HelpCircle,
+  Hospital,
   Lock,
   Plus,
-  RotateCcw,
-  RotateCw,
   ShieldCheck,
+  Stethoscope,
   Trash2,
-  Upload,
+  UserCheck,
   Users,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 
 export const DOC_TYPE_OPTIONS: {
@@ -254,14 +252,11 @@ interface Step1ComparisonPanelProps {
   activeGroup: EmployeeDocumentGroup;
   activeIndex: number;
   activeForm: Step1EmployeeForm;
-  selectedDocId: string | null;
-  onSelectDocId: (docId: string | null) => void;
-  onUpdateDocType: (groupId: string, docId: string, docType: OptimizedImageFile['docType']) => void;
   onUpdateForm: (patch: Partial<Step1EmployeeForm>) => void;
   allDrafts: BatchEmployeeDraft[];
   existingRecords: NhanSuRecord[];
-  splitViewMode?: 'split' | 'image' | 'form';
-  onQuickUploadFiles?: (files: File[]) => void;
+  matchedKskRecord?: RecruitmentHealthRegItem | null;
+  onOpenKskPicker?: () => void;
 }
 
 const DOC_PREVIEW_PRIORITY: OptimizedImageFile['docType'][] = [
@@ -294,46 +289,32 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
   activeGroup,
   activeIndex,
   activeForm,
-  selectedDocId,
-  onSelectDocId,
-  onUpdateDocType,
   onUpdateForm,
   allDrafts,
   existingRecords,
-  splitViewMode = 'split',
-  onQuickUploadFiles,
+  matchedKskRecord,
+  onOpenKskPicker,
 }) => {
-  const [zoom, setZoom] = useState(1);
-  const [rotation, setRotation] = useState(0);
+  const hasKskData = Boolean(
+    matchedKskRecord ||
+    activeForm.kskLockedFields.length > 0 ||
+    activeForm.trangThaiKSK.trim()
+  );
 
-  const docs = activeGroup.documents || [];
-  const activeDoc = pickDefaultPreviewDoc(docs, selectedDocId);
-  const activeDocIdx = activeDoc ? docs.findIndex((d) => d.id === activeDoc.id) : -1;
-  const activeDocTypeLabel =
-    DOC_TYPE_OPTIONS.find((opt) => opt.value === activeDoc?.docType)?.shortLabel || 'Tài liệu';
+  const kskChoiceLabel =
+    matchedKskRecord?.luaChonSauKham === 'chuyen_dia_diem'
+      ? `Chuyển địa điểm${matchedKskRecord.diaDiemChuyenDen ? ` (${matchedKskRecord.diaDiemChuyenDen})` : ''}`
+      : matchedKskRecord?.luaChonSauKham === 'chuyen_nhan_vien_moi'
+      ? 'Chuyển nhân viên mới'
+      : matchedKskRecord?.luaChonSauKham === 'khong_nhan_viec'
+      ? 'Không nhận việc'
+      : matchedKskRecord?.trangThaiNhanViec || '';
 
-  useEffect(() => {
-    setZoom(1);
-    setRotation(0);
-  }, [activeDoc?.id, activeGroup.id]);
-
-  const handleStepDoc = (delta: -1 | 1) => {
-    if (docs.length <= 1 || activeDocIdx < 0) return;
-    const nextIdx = (activeDocIdx + delta + docs.length) % docs.length;
-    onSelectDocId(docs[nextIdx].id);
-  };
-
-  const jumpToDocTypes = (types: OptimizedImageFile['docType'][]) => {
-    for (const t of types) {
-      const found = docs.find((d) => d.docType === t);
-      if (found) {
-        onSelectDocId(found.id);
-        return;
-      }
-    }
-  };
-
-  const findDocByType = (t: OptimizedImageFile['docType']) => docs.find((d) => d.docType === t);
+  const kskResultStatus = matchedKskRecord?.trangThai || activeForm.trangThaiKSK || '';
+  const isKskPass =
+    kskResultStatus.toLowerCase().includes('đạt') &&
+    !kskResultStatus.toLowerCase().includes('không đạt');
+  const isKskFail = kskResultStatus.toLowerCase().includes('không đạt');
 
   // Anti-hallucination & duplicate checks
   const cleanCCCD = normalizeCCCD(activeForm.soCCCD);
@@ -433,237 +414,18 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
     activeForm.cauHoiLamRo.length > 0;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-start">
-      {/* CỘT TRÁI: TRÌNH XEM ẢNH GỐC ĐỐI CHIẾU (ZOOM & CUỘN ĐỘC LẬP) */}
-      {splitViewMode !== 'form' && (
-        <div
-          className={`${
-            splitViewMode === 'image' ? 'md:col-span-12' : 'md:col-span-5'
-          } min-w-0 flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs ${
-            splitViewMode === 'split'
-              ? 'md:sticky md:top-3 md:h-[calc(100vh-11rem)] md:min-h-[500px] md:max-h-[780px]'
-              : 'min-h-[460px] md:h-[75vh]'
-          }`}
-        >
-          <div className="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <Eye className="w-4 h-4 text-[#1a73e8] shrink-0" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h4 className="text-xs font-bold text-slate-900 truncate">
-                    Ảnh Gốc Đối Chiếu — NV #{activeIndex + 1}
-                  </h4>
-                  {activeDoc && (
-                    <span className="text-[10px] font-bold text-[#1a73e8] bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded">
-                      {activeDocTypeLabel}
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {activeDoc
-                    ? `${activeDocIdx + 1}/${docs.length} · ${activeDoc.fileName}`
-                    : 'Chưa tải ảnh tài liệu'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1">
-              {docs.length > 1 && (
-                <div className="flex items-center gap-0.5 mr-1">
-                  <button
-                    type="button"
-                    onClick={() => handleStepDoc(-1)}
-                    className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-                    title="Tài liệu trước"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStepDoc(1)}
-                    className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-                    title="Tài liệu tiếp theo"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {activeDoc && activeDoc.mimeType !== 'application/pdf' && (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-                    title="Thu nhỏ"
-                  >
-                    <ZoomOut className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(1)}
-                    className="text-[11px] font-mono font-semibold text-slate-700 hover:text-[#1a73e8] px-1 min-w-[42px] text-center tabular-nums cursor-pointer"
-                    title="Nhấp để đưa về 100%"
-                  >
-                    {Math.round(zoom * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-                    title="Phóng to"
-                  >
-                    <ZoomIn className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRotation((r) => (r + 90) % 360)}
-                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-                    title="Xoay ảnh 90°"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setZoom(1);
-                      setRotation(0);
-                    }}
-                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-                    title="Đặt lại góc nhìn"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Viewport ảnh/PDF có thanh cuộn ngang & dọc độc lập */}
-          <div className="flex-1 min-h-[280px] max-h-[58vh] md:max-h-none overflow-auto bg-slate-100/80 p-3">
-            {!activeDoc ? (
-              <div className="h-full min-h-[260px] flex items-center justify-center">
-                <div className="text-center max-w-xs space-y-2.5 py-6">
-                  <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mx-auto">
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <p className="text-xs font-semibold text-slate-700">
-                    Chưa có ảnh gốc cho hồ sơ này
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Tải lên CCCD mặt trước/sau, VNeID cư trú, CV hoặc Xác nhận cư trú để đối chiếu song song 2 cột.
-                  </p>
-                  {onQuickUploadFiles && (
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a73e8] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer shadow-2xs">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Tải ảnh đối chiếu ngay</span>
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/*,application/pdf"
-                        className="hidden"
-                        onChange={(e) => {
-                          const files = e.target.files ? Array.from(e.target.files) : [];
-                          e.target.value = '';
-                          if (files.length) onQuickUploadFiles(files);
-                        }}
-                      />
-                    </label>
-                  )}
-                </div>
-              </div>
-            ) : activeDoc.mimeType === 'application/pdf' ? (
-              <iframe
-                src={activeDoc.dataUrl}
-                title={activeDoc.fileName}
-                className="w-full h-full min-h-[420px] rounded-lg border border-slate-200 bg-white"
-              />
-            ) : (
-              <div className="min-w-full min-h-full flex items-center justify-center">
-                <img
-                  src={activeDoc.dataUrl}
-                  alt={activeDoc.fileName}
-                  style={{
-                    width: zoom > 1 ? `${Math.round(zoom * 100)}%` : undefined,
-                    transform: `${zoom < 1 ? `scale(${zoom}) ` : ''}rotate(${rotation}deg)`.trim(),
-                    transformOrigin: 'center center',
-                    transition: 'transform 150ms ease, width 150ms ease',
-                  }}
-                  className={`${
-                    zoom > 1 ? 'max-w-none' : 'max-w-full max-h-[520px]'
-                  } object-contain rounded-lg shadow-xs bg-white`}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Thanh chọn tài liệu */}
-          {docs.length > 0 && (
-            <div className="p-2.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                <span className="font-semibold text-slate-700">
-                  Tài liệu ({docs.length})
-                </span>
-              </div>
-
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {docs.map((doc) => {
-                  const isSelected = activeDoc?.id === doc.id;
-                  const typeLabel =
-                    DOC_TYPE_OPTIONS.find((t) => t.value === doc.docType)?.shortLabel || 'Khác';
-                  return (
-                    <button
-                      type="button"
-                      key={doc.id}
-                      onClick={() => onSelectDocId(doc.id)}
-                      className={`shrink-0 w-24 rounded-lg border p-1.5 text-left transition cursor-pointer ${
-                        isSelected
-                          ? 'border-[#1a73e8] bg-blue-50/70 ring-1 ring-blue-200'
-                          : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="h-11 w-full rounded bg-white border border-slate-200 overflow-hidden flex items-center justify-center mb-1">
-                        {doc.mimeType === 'application/pdf' ? (
-                          <FileText className="w-5 h-5 text-rose-500" />
-                        ) : (
-                          <img
-                            src={doc.dataUrl}
-                            alt={doc.fileName}
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </div>
-                      <div className="text-[10px] font-bold text-slate-800 truncate">{typeLabel}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{doc.fileName}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* CỘT PHẢI: THÔNG TIN TRẢ RA KIỂM TRA CHIẾU (CUỘN ĐỘC LẬP SONG SONG) */}
-      {splitViewMode !== 'image' && (
-        <div
-          className={`${
-            splitViewMode === 'form' ? 'md:col-span-12' : 'md:col-span-7'
-          } min-w-0 space-y-4 ${
-            splitViewMode === 'split'
-              ? 'md:max-h-[calc(100vh-11rem)] md:min-h-[500px] md:overflow-y-auto md:pr-1'
-              : ''
-          }`}
-        >
+    <div className="w-full">
+      {/* THÔNG TIN KHAI BÁO NHÂN VIÊN MỚI (FULL WIDTH) */}
+      <div className="min-w-0 space-y-4">
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <div>
               <h4 className="text-xs font-bold text-slate-900">
-                Thông Tin Trả Ra Kiểm Tra Chiếu — NV #{activeIndex + 1}
+                Thông Tin Khai Báo Nhân Viên Mới — NV #{activeIndex + 1}
               </h4>
               <p className="text-[11px] text-slate-500">
-                Đối chiếu trực tiếp từng trường với ảnh gốc bên trái và chỉnh sửa nếu cần
+                Kiểm tra và hoàn thiện hồ sơ từ dữ liệu DS Khám sức khỏe &amp; AI OCR
               </p>
             </div>
           </div>
@@ -758,45 +520,6 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               1. Thông tin định danh, CCCD &amp; cư trú
             </h4>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-              {findDocByType('cccd_truoc') && (
-                <button
-                  type="button"
-                  onClick={() => jumpToDocTypes(['cccd_truoc'])}
-                  className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition ${
-                    activeDoc?.docType === 'cccd_truoc'
-                      ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
-                  }`}
-                >
-                  Xem CCCD trước
-                </button>
-              )}
-              {findDocByType('cccd_sau') && (
-                <button
-                  type="button"
-                  onClick={() => jumpToDocTypes(['cccd_sau'])}
-                  className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition ${
-                    activeDoc?.docType === 'cccd_sau'
-                      ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
-                  }`}
-                >
-                  CCCD sau
-                </button>
-              )}
-              {(findDocByType('vneid_cu_tru') || findDocByType('xac_nhan_cu_tru')) && (
-                <button
-                  type="button"
-                  onClick={() => jumpToDocTypes(['vneid_cu_tru', 'xac_nhan_cu_tru'])}
-                  className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition ${
-                    activeDoc?.docType === 'vneid_cu_tru' || activeDoc?.docType === 'xac_nhan_cu_tru'
-                      ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
-                  }`}
-                >
-                  Xem VNeID
-                </button>
-              )}
               {activeForm.trangThaiKSK && (
                 <span className="font-semibold text-teal-700">
                   KSK: {activeForm.trangThaiKSK}
@@ -1003,19 +726,6 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
                 2. Học vấn (từ CV / nhập bổ sung)
               </h4>
             </div>
-            {(findDocByType('cv') || findDocByType('so_yeu_ly_lich')) && (
-              <button
-                type="button"
-                onClick={() => jumpToDocTypes(['cv', 'so_yeu_ly_lich'])}
-                className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition ${
-                  activeDoc?.docType === 'cv' || activeDoc?.docType === 'so_yeu_ly_lich'
-                    ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
-                }`}
-              >
-                Xem ảnh CV / SYLL
-              </button>
-            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
@@ -1080,19 +790,6 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               </h4>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {(findDocByType('vneid_cu_tru') || findDocByType('xac_nhan_cu_tru')) && (
-                <button
-                  type="button"
-                  onClick={() => jumpToDocTypes(['vneid_cu_tru', 'xac_nhan_cu_tru'])}
-                  className={`px-2 py-1 rounded border text-[10px] font-semibold cursor-pointer transition ${
-                    activeDoc?.docType === 'vneid_cu_tru' || activeDoc?.docType === 'xac_nhan_cu_tru'
-                      ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
-                  }`}
-                >
-                  Đối chiếu VNeID cư trú
-                </button>
-              )}
               <button
                 type="button"
                 onClick={addHouseholdMember}
@@ -1332,8 +1029,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             </>
           )}
         </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 };

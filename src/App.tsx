@@ -30,6 +30,9 @@ import { HealthCheckStandardsManager, HealthSubTab } from './components/HealthCh
 import { RecruitmentBenefitsManager, BenefitCounts } from './components/RecruitmentBenefitsManager';
 import { HrSopManager, SopCounts } from './components/HrSopManager';
 import { LaborLawManager, LaborLawCounts } from './components/LaborLawManager';
+import { ExitInterviewManager } from './components/ExitInterviewManager';
+
+const TrainingWorkspace = lazy(() => import('./training/TrainingWorkspace'));
 
 import { UserManagement } from './components/UserManagement';
 import { SopProgressHeader } from './components/SopProgressHeader';
@@ -1144,6 +1147,31 @@ export default function App() {
               onSubTabChange={setLaborLawSubTab}
               onCountsChange={setLaborLawCounts}
             />
+          </div>
+        )}
+
+        {/* Tab Phân loại Phỏng vấn Nghỉ việc & Dashboard Báo cáo (Exit Interview AI) */}
+        {activeTab === 'exit_interview' && (
+          <div className="animate-fade-in">
+            <ExitInterviewManager
+              currentUser={currentUser}
+              organizationHierarchy={organizationHierarchy}
+            />
+          </div>
+        )}
+
+        {/* Tab Trợ lý Quản lý Đào tạo (L&D) — Dùng chung User HR_SCAN */}
+        {activeTab === 'training' && (
+          <div className="animate-fade-in">
+            <Suspense
+              fallback={
+                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+                  Đang tải phân hệ Quản Lý Đào Tạo...
+                </div>
+              }
+            >
+              <TrainingWorkspace currentUser={currentUser} hrRecords={records} />
+            </Suspense>
           </div>
         )}
 

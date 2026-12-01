@@ -104,23 +104,12 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
   // Cơ cấu tổ chức động do Admin cấu hình (hoặc mặc định)
   const orgHierarchy = organizationHierarchy && organizationHierarchy.length > 0 ? organizationHierarchy : DEFAULT_ORGANIZATION_HIERARCHY;
 
-  const lookupStandard = (congViec?: string, chucVuVal?: string): TieuChuanLuongItem | undefined => {
-    const cv = (congViec || '').trim().toLowerCase();
-    const title = (chucVuVal || '').trim().toLowerCase();
-    if (tieuChuanLuongList && tieuChuanLuongList.length > 0 && title) {
-      const exactMatch = tieuChuanLuongList.find(
-        (item) =>
-          (item.chucVu || '').trim().toLowerCase() === title &&
-          (!cv || (item.congViec || '').trim().toLowerCase() === cv)
-      );
-      if (exactMatch) return exactMatch;
-
-      const titleMatch = tieuChuanLuongList.find(
-        (item) => (item.chucVu || '').trim().toLowerCase() === title
-      );
-      if (titleMatch) return titleMatch;
-    }
-    return findTieuChuanLuong(congViec, chucVuVal);
+  const lookupStandard = (
+    congViec?: string,
+    chucVuVal?: string,
+    thamQuyenVal?: string
+  ): TieuChuanLuongItem | undefined => {
+    return findTieuChuanLuong(congViec, chucVuVal, thamQuyenVal, tieuChuanLuongList);
   };
 
   // Quản lý bước hiển thị trong SOP (3 bước): 2 (Đơn vị & Chức vụ), 3 (Lương & Lưu), 4 (Hoàn tất sau Bước 3)
@@ -291,9 +280,12 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
     if (updates.diemLamViec !== undefined) setDiemLamViec(updates.diemLamViec);
     if (updates.loaiHopDong !== undefined) setLoaiHopDong(updates.loaiHopDong);
     if (updates.congViecDuKien !== undefined) setCongViecDuKien(updates.congViecDuKien);
-    if (updates.chucVu !== undefined) {
-      setChucVu(updates.chucVu);
-      const std = lookupStandard(updates.congViecDuKien || congViecDuKien, updates.chucVu);
+    if (updates.chucVu !== undefined) setChucVu(updates.chucVu);
+    if (updates.chucVu !== undefined || updates.thamQuyen !== undefined) {
+      const nextJob = updates.congViecDuKien ?? congViecDuKien;
+      const nextTitle = updates.chucVu ?? chucVu;
+      const nextAuth = updates.thamQuyen !== undefined ? updates.thamQuyen : intakeInfo.thamQuyen;
+      const std = lookupStandard(nextJob, nextTitle, nextAuth);
       if (std) {
         setLuongCoBan(std.luongCoBan);
         setPhuCapChucVu(std.phuCapChucVu);
@@ -348,10 +340,10 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
     }
   }, [initialData]);
 
-  // Tự động gợi ý các định mức lương chuẩn khi chức vụ ở Bước 2 thay đổi (HR vẫn có thể tự do sửa tay)
+  // Tự động gợi ý các định mức lương chuẩn khi chức vụ hoặc thẩm quyền ở Bước 2 thay đổi (HR vẫn có thể tự do sửa tay)
   useEffect(() => {
     if (restoringDraft.current) return;
-    const std = lookupStandard(congViecDuKien, chucVu);
+    const std = lookupStandard(congViecDuKien, chucVu, intakeInfo.thamQuyen);
     if (std) {
       setLuongCoBan(std.luongCoBan || 0);
       setPhuCapChucVu(std.phuCapChucVu || 0);
@@ -362,7 +354,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
       setThuongSangKien(std.thuongSangKien || 0);
       setLuongDongBHXH((std.luongCoBan || 0) + (std.phuCapChucVu || 0));
     }
-  }, [congViecDuKien, chucVu]);
+  }, [congViecDuKien, chucVu, intakeInfo.thamQuyen, tieuChuanLuongList]);
 
   useEffect(() => {
     if (!restoringDraft.current) return;
@@ -372,7 +364,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
   },[congViecDuKien,chucVu]);
 
   // Tra cứu bảng tiêu chuẩn lương
-  const matchedStandard = lookupStandard(congViecDuKien, chucVu);
+  const matchedStandard = lookupStandard(congViecDuKien, chucVu, intakeInfo.thamQuyen);
 
   // Tính toán tổng các khoản phụ cấp (12+ khoản)
   const phuCapCoDinh =
@@ -471,7 +463,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
   const getBatchRecordObjects = (): NhanSuRecord[] => {
     if (batchList.length === 0) return [currentRecordObject];
     return batchList.map((emp, idx) => {
-      const std = lookupStandard(emp.congViecDuKien, emp.chucVu);
+      const std = lookupStandard(emp.congViecDuKien, emp.chucVu, emp.thamQuyen);
       const lcb = Number(emp.luongCoBan ?? std?.luongCoBan ?? 0);
       const pcCV = Number(emp.phuCapChucVu ?? std?.phuCapChucVu ?? 0);
       const pcDT = Number(emp.phuCapDienThoai ?? std?.phuCapDienThoai ?? 0);
@@ -707,8 +699,8 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
     const updated = batchList.map((emp) => {
       if (emp.id !== id) return emp;
       const merged = { ...emp, ...updates };
-      if (updates.congViecDuKien || updates.chucVu) {
-        const std = lookupStandard(merged.congViecDuKien, merged.chucVu);
+      if (updates.congViecDuKien || updates.chucVu || updates.thamQuyen !== undefined) {
+        const std = lookupStandard(merged.congViecDuKien, merged.chucVu, merged.thamQuyen);
         if (std) {
           merged.luongCoBan = std.luongCoBan;
           merged.phuCapChucVu = std.phuCapChucVu;
@@ -1137,7 +1129,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                 const currentJob = emp.congViecDuKien || DEFAULT_JOB_POSITIONS[0]?.name || '';
                 const jObj = DEFAULT_JOB_POSITIONS.find((j) => j.name === currentJob) || DEFAULT_JOB_POSITIONS[0];
                 const currentTitle = emp.chucVu || jObj?.chucVus[0] || '';
-                const std = lookupStandard(currentJob, currentTitle);
+                const std = lookupStandard(currentJob, currentTitle, emp.thamQuyen);
 
                 return (
                   <div
@@ -1390,7 +1382,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                                   const newJ = e.target.value;
                                   const newJObj = DEFAULT_JOB_POSITIONS.find((j) => j.name === newJ);
                                   const firstTitle = newJObj?.chucVus[0] || '';
-                                  const newStd = lookupStandard(newJ, firstTitle);
+                                  const newStd = lookupStandard(newJ, firstTitle, emp.thamQuyen);
                                   handleReviewChange(emp.id, {
                                     congViecDuKien: newJ,
                                     chucVu: firstTitle,
@@ -1434,7 +1426,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                                 value={currentTitle}
                                 onChange={(e) => {
                                   const newT = e.target.value;
-                                  const newStd = lookupStandard(currentJob, newT);
+                                  const newStd = lookupStandard(currentJob, newT, emp.thamQuyen);
                                   handleReviewChange(emp.id, {
                                     chucVu: newT,
                                     ...(newStd ? {
@@ -1452,7 +1444,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                                 className="w-full text-xs px-2.5 py-2 border border-indigo-300 rounded-lg bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none font-bold text-indigo-900"
                               >
                                 {jObj?.chucVus.map((t) => {
-                                  const tStd = lookupStandard(currentJob, t);
+                                  const tStd = lookupStandard(currentJob, t, emp.thamQuyen);
                                   return (
                                     <option key={t} value={t}>
                                       {t} {tStd ? `[Lương CB: ${formatVND(tStd.luongCoBan)} đ]` : ''}
@@ -1464,12 +1456,35 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                           </div>
 
                           <div>
-                            <label className="block text-slate-700 font-semibold mb-1">
-                              Thẩm Quyền
-                            </label>
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              <label className="block text-slate-700 font-semibold">
+                                Thẩm Quyền
+                              </label>
+                              {emp.thamQuyen && std?.thamQuyen && std.thamQuyen.toLowerCase() === emp.thamQuyen.toLowerCase() && (
+                                <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.2 rounded">
+                                  Đã áp phụ cấp TQ
+                                </span>
+                              )}
+                            </div>
                             <select
                               value={emp.thamQuyen || ''}
-                              onChange={(e) => handleReviewChange(emp.id, { thamQuyen: e.target.value as any })}
+                              onChange={(e) => {
+                                const newAuth = e.target.value as any;
+                                const newStd = lookupStandard(currentJob, currentTitle, newAuth);
+                                handleReviewChange(emp.id, {
+                                  thamQuyen: newAuth,
+                                  ...(newStd ? {
+                                    luongCoBan: newStd.luongCoBan,
+                                    phuCapChucVu: newStd.phuCapChucVu,
+                                    phuCapDienThoai: newStd.phuCapDienThoai,
+                                    troCapTayNghe: newStd.troCapTayNghe,
+                                    troCapGiaDinh: newStd.troCapGiaDinh,
+                                    thuongChuyenCan: newStd.thuongChuyenCan,
+                                    thuongSangKien: newStd.thuongSangKien,
+                                    luongDongBHXH: (newStd.luongCoBan || 0) + (newStd.phuCapChucVu || 0),
+                                  } : {}),
+                                });
+                              }}
                               className="w-full text-xs px-2.5 py-2 border border-slate-300 rounded-lg bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none font-medium text-slate-700"
                             >
                               <option value="">Chưa chọn</option>

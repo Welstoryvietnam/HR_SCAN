@@ -1,6 +1,6 @@
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {FirestoreRecordStore,StorageError,firestoreConfigured} from './recordStore.js';
-import type {HrmSubRole, SystemUserAccount} from '../src/types.js';
+import type {HrmSubRole, SystemUserAccount, TrainingAccessRole} from '../src/types.js';
 import {Router} from 'express';
 import {randomUUID} from 'node:crypto';
 
@@ -13,6 +13,7 @@ export interface Account extends SystemUserAccount {
   phone?:string;
   avatarColor?:string;
   hrmRole?:HrmSubRole;
+  trainingRole?:TrainingAccessRole;
   authSource?:string;
 }
 export function hashPassword(password:string){
@@ -362,8 +363,10 @@ export function createAccountRouter(accounts:()=>Account[]){
     const id='usr_'+randomUUID();
     const role=req.body.role==='admin'?'admin':'employee';
     const validSubRoles: HrmSubRole[]=['admin','nhan_vien_tuyen_dung','nhan_vien_y_te','nhan_vien_quan_ly_ho_so','truong_nhom_cnb','truong_nhom_tuyen_dung','quan_ly_nhan_su','nhan_vien_nhan_su'];
+    const validTrainingRoles: TrainingAccessRole[]=['admin','training_admin','manager','trainer','trainee','management'];
     const hrmRole: HrmSubRole=role==='admin'?'admin':(validSubRoles.includes(req.body.hrmRole)?req.body.hrmRole:'nhan_vien_tuyen_dung');
-    const user=await accountStore.save({id,username,email:`${id}@hrm-accounts.invalid`,contactEmail,fullName:String(req.body.fullName).trim(),role,hrmRole,status:'active',password:req.body.password,createdAt:new Date().toISOString()},true);
+    const trainingRole: TrainingAccessRole | undefined = validTrainingRoles.includes(req.body.trainingRole) ? req.body.trainingRole : undefined;
+    const user=await accountStore.save({id,username,email:`${id}@hrm-accounts.invalid`,contactEmail,fullName:String(req.body.fullName).trim(),role,hrmRole,trainingRole,status:'active',password:req.body.password,createdAt:new Date().toISOString()},true);
     return {user:publicAccount(user),message:'Đã tạo tài khoản.'};
   }));
   router.put('/:id',route(async(req)=>{
@@ -377,8 +380,11 @@ export function createAccountRouter(accounts:()=>Account[]){
     }
     if(input.password){if(typeof input.password!=='string'||input.password.length<6||input.password.length>1000)throw new StorageError('Mật khẩu phải từ 6 đến 1000 ký tự.',400);user.password=input.password;}
     const validSubRoles: HrmSubRole[]=['admin','nhan_vien_tuyen_dung','nhan_vien_y_te','nhan_vien_quan_ly_ho_so','truong_nhom_cnb','truong_nhom_tuyen_dung','quan_ly_nhan_su','nhan_vien_nhan_su'];
+    const validTrainingRoles: TrainingAccessRole[]=['admin','training_admin','manager','trainer','trainee','management'];
     if(['admin','employee'].includes(input.role)&&input.role!==user.role){user.role=input.role;user.hrmRole=input.role==='admin'?'admin':'nhan_vien_tuyen_dung';}
     if(validSubRoles.includes(input.hrmRole)){user.hrmRole=input.hrmRole;if(input.hrmRole==='admin')user.role='admin';else if(user.role!=='admin'||input.role==='employee')user.role='employee';}
+    if(input.trainingRole===''){delete user.trainingRole;}
+    else if(validTrainingRoles.includes(input.trainingRole)){user.trainingRole=input.trainingRole;}
     if(['active','locked'].includes(input.status))user.status=input.status;
     if(previous.role==='admin'&&(user.role!=='admin'||user.status!=='active')&&!accounts().some(a=>a.id!==user.id&&a.role==='admin'&&a.status==='active'))throw new StorageError('Phải giữ ít nhất một quản trị viên hoạt động.',400);
     const saved=await accountStore.save(user);return {user:publicAccount(saved),message:'Đã cập nhật tài khoản.'};

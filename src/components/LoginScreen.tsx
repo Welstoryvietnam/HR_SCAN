@@ -51,7 +51,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim()) {
-      setErrorMessage('Vui lòng nhập Tên đăng nhập, Mã nhân viên hoặc Email đã được cấp.');
+      setErrorMessage('Vui lòng nhập Mã thẻ nhân viên.');
       return;
     }
     if (!password) {
@@ -188,9 +188,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 sm:p-8 space-y-5">
           <div>
             <h2 className="text-lg font-bold text-slate-900">Đăng nhập tài khoản</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Dùng tài khoản HRM-Mini đã được cấp để truy cập các ứng dụng nhân sự.
-            </p>
           </div>
 
           {errorMessage && (
@@ -211,14 +208,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Tên đăng nhập, Số điện thoại hoặc Email *
+                Mã thẻ nhân viên *
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
-                  placeholder="Nhập username, mã nhân viên, SĐT hoặc email"
+                  placeholder="Nhập mã thẻ nhân viên..."
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 bg-slate-50/50 font-medium"
@@ -280,7 +277,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </button>
           </form>
 
-          <p className="text-xs text-slate-500 text-center">Dùng mã nhân viên / email và mật khẩu được cấp để đăng nhập hệ thống.</p>
+          <p className="text-xs text-slate-500 text-center">
+            Liên hệ <a href="mailto:thang88.tran@samsung.com" className="text-blue-600 hover:underline font-medium">thang88.tran@samsung.com</a> nếu không thể đăng nhập
+          </p>
         </div>
 
         {/* Footer info */}

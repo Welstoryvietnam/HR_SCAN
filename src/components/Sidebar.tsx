@@ -23,6 +23,8 @@ import {
   FilePlus2,
   Scale,
   ShieldCheck,
+  UserMinus,
+  GraduationCap,
 } from 'lucide-react';
 import { AppTab } from './Header';
 import { HealthSubTab } from './HealthCheckStandardsManager';
@@ -549,6 +551,54 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             </div>
           )}
+        </div>
+
+        {/* 6. Phân loại Phỏng vấn Nghỉ việc & Dashboard Báo cáo */}
+        <div>
+          <button
+            type="button"
+            onClick={() => onTabChange('exit_interview')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+              activeTab === 'exit_interview'
+                ? 'bg-[#1a73e8] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Phân loại Phỏng vấn Nghỉ việc & Dashboard Báo cáo"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <UserMinus className={`w-5 h-5 shrink-0 ${activeTab === 'exit_interview' ? 'text-amber-300' : 'text-rose-600'}`} />
+              {!sidebarCollapsed && <span className="truncate">Phỏng Vấn Nghỉ Việc</span>}
+            </div>
+            {!sidebarCollapsed && (
+              <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'exit_interview' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
+                3 cấp
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* 7. Trợ lý Quản lý Đào tạo (L&D) — Dùng chung User HR_SCAN */}
+        <div>
+          <button
+            type="button"
+            onClick={() => onTabChange('training')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+              activeTab === 'training'
+                ? 'bg-[#1a73e8] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Trợ lý Quản lý Đào tạo Doanh nghiệp (L&D)"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <GraduationCap className={`w-5 h-5 shrink-0 ${activeTab === 'training' ? 'text-amber-300' : 'text-blue-600'}`} />
+              {!sidebarCollapsed && <span className="truncate">Quản Lý Đào Tạo</span>}
+            </div>
+            {!sidebarCollapsed && (
+              <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'training' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
+                L&amp;D
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Admin Tabs */}

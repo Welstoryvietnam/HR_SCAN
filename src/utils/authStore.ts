@@ -40,6 +40,11 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & Record<string, 
       : 'nhan_vien_tuyen_dung'
   ) as UserProfile['hrmRole'];
 
+  const validTrainingRoles = ['admin', 'training_admin', 'manager', 'trainer', 'trainee', 'management'];
+  const trainingRole = validTrainingRoles.includes(String(raw.trainingRole || ''))
+    ? (raw.trainingRole as UserProfile['trainingRole'])
+    : undefined;
+
   return {
     id: String(raw.id || (isAdmin ? 'usr_admin_01' : 'usr_employee')),
     username: String(raw.username || raw.employeeCode || (isAdmin ? 'admin' : '')),
@@ -47,6 +52,7 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & Record<string, 
     name: String(raw.name || raw.fullName || raw.username || (isAdmin ? 'Quản trị viên Hệ thống' : 'Nhân viên')),
     role,
     hrmRole,
+    trainingRole,
     displayName:
       raw.displayName ||
       HRM_ROLE_LABELS[hrmRole || 'nhan_vien_tuyen_dung'] ||

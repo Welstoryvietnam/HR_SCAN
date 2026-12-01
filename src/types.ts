@@ -1,4 +1,11 @@
 export type UserRole = 'admin' | 'employee';
+export type TrainingAccessRole =
+  | 'admin'
+  | 'training_admin'
+  | 'manager'
+  | 'trainer'
+  | 'trainee'
+  | 'management';
 export type HrmSubRole =
   | 'admin'
   | 'nhan_vien_tuyen_dung'
@@ -15,6 +22,7 @@ export interface UserProfile {
   contactEmail?:string;
   phone?: string;
   hrmRole?:HrmSubRole;
+  trainingRole?:TrainingAccessRole;
   department?:string;
   sessionToken?: string;
   id?: string;
@@ -30,6 +38,7 @@ export interface SystemUserAccount {
   contactEmail?:string;
   phone?: string;
   hrmRole?:HrmSubRole;
+  trainingRole?:TrainingAccessRole;
   id: string;
   username: string;
   password?: string;
@@ -45,6 +54,7 @@ export interface TieuChuanLuongItem {
   id: string;
   congViec: string;
   chucVu: string;
+  thamQuyen?: '' | 'Trưởng địa điểm' | 'Dinh dưỡng viên trưởng' | 'Giám sát trưởng' | string;
   luongCoBan: number;
   phuCapChucVu: number; // Phụ cấp chức vụ
   phuCapDienThoai?: number; // Phụ cấp điện thoại (Quản lý, Trưởng phòng, Giám đốc, Quản lý vùng...)

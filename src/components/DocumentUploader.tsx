@@ -1017,11 +1017,18 @@ export function DocumentUploader({
   const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
   const activeIndex = Math.max(0, groups.findIndex((g) => g.id === activeGroupId));
   const activeForm = formsByGroupId[activeGroup.id] || createInitialStep1FormState();
-  const activeDefaultDoc = pickDefaultPreviewDoc(
-    activeGroup.documents,
-    selectedPreviewDocByGroupId[activeGroup.id]
-  );
-  const activeSelectedDocId = activeDefaultDoc?.id || null;
+  const activeMatchedKskRecord = useMemo(() => {
+    const cleanCCCD = normalizeCCCD(activeForm.soCCCD);
+    if (cleanCCCD) {
+      const byCccd = recruitmentList.find((r) => normalizeCCCD(r.soCCCD) === cleanCCCD);
+      if (byCccd) return byCccd;
+    }
+    const cleanName = normalizeTextCompare(activeForm.hoVaTen);
+    if (cleanName) {
+      return recruitmentList.find((r) => normalizeTextCompare(r.hoVaTen) === cleanName) || null;
+    }
+    return null;
+  }, [recruitmentList, activeForm.soCCCD, activeForm.hoVaTen]);
   const anyScanning = Object.values(scanningGroupIds).some(Boolean);
   const totalUploadedFiles = groups.reduce((acc, g) => acc + g.documents.length, 0);
   const kskPreFilledCount = groups.filter(
@@ -1092,7 +1099,7 @@ export function DocumentUploader({
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[11px] text-slate-500 hidden sm:inline">
-              Chọn khung nhân viên để xem đối chiếu 2 cột song song bên dưới.
+              Chọn khung nhân viên để xem kết quả dữ liệu từ DS Khám sức khỏe &amp; chỉnh sửa thông tin bên dưới.
             </span>
             <button
               type="button"
@@ -1441,128 +1448,21 @@ export function DocumentUploader({
               })}
             </div>
             <span className="text-[11px] text-slate-500">
-              Đang đối chiếu Nhân viên #{activeIndex + 1} / {groups.length}
+              Đang xem hồ sơ Nhân viên #{activeIndex + 1} / {groups.length}
             </span>
           </div>
         )}
 
-        {/* Thanh điều khiển Split-View (Chế độ đối chiếu 2 cột song song & Chuyển nhanh CCCD / VNeID) */}
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-xs">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
-              <Columns2 className="w-4 h-4 text-[#1a73e8] shrink-0" />
-              <span>Đối Chiếu 2 Cột Song Song (Split-View)</span>
-            </div>
-            <span className="text-slate-300 hidden sm:inline">|</span>
-            <span className="text-xs font-semibold text-slate-700 truncate">
-              NV #{activeIndex + 1}
-              {activeForm.hoVaTen.trim() ? `: ${activeForm.hoVaTen.trim()}` : ''}
-            </span>
-            {activeGroup.documents.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
-                {activeGroup.documents.map((doc) => {
-                  const shortLabel =
-                    DOC_TYPE_OPTIONS.find((opt) => opt.value === doc.docType)?.shortLabel || 'Tệp';
-                  const isDocActive = activeSelectedDocId === doc.id;
-                  return (
-                    <button
-                      key={doc.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedPreviewDocByGroupId((prev) => ({
-                          ...prev,
-                          [activeGroup.id]: doc.id,
-                        }));
-                        if (splitViewMode === 'form') setSplitViewMode('split');
-                      }}
-                      className={`px-2 py-0.5 rounded border text-[11px] font-semibold transition cursor-pointer ${
-                        isDocActive
-                          ? 'bg-blue-50 text-[#1a73e8] border-[#1a73e8]'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                      }`}
-                      title={`Xem ảnh ${shortLabel}: ${doc.fileName}`}
-                    >
-                      {shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 shrink-0">
-            <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer">
-              <Upload className="w-3 h-3 text-[#1a73e8]" />
-              <span>Thêm ảnh</span>
-              <input
-                type="file"
-                multiple
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const files = e.target.files ? Array.from(e.target.files) : [];
-                  e.target.value = '';
-                  if (files.length) void processSelectedFilesForGroup(activeGroup.id, files);
-                }}
-              />
-            </label>
-
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setSplitViewMode('split')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
-                  splitViewMode === 'split'
-                    ? 'bg-white text-[#1a73e8] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Columns2 className="w-3 h-3" />
-                <span>2 Cột</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSplitViewMode('image')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
-                  splitViewMode === 'image'
-                    ? 'bg-white text-[#1a73e8] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Eye className="w-3 h-3" />
-                <span>Chỉ Ảnh</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSplitViewMode('form')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
-                  splitViewMode === 'form'
-                    ? 'bg-white text-[#1a73e8] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <FileText className="w-3 h-3" />
-                <span>Chỉ Form</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 2-Column Side-by-Side Comparison Panel */}
+        {/* 2-Column Panel: DS Khám Sức Khỏe (Left) & Form Khai Báo NVM (Right) */}
         <Step1ComparisonPanel
           activeGroup={activeGroup}
           activeIndex={activeIndex}
           activeForm={activeForm}
-          selectedDocId={activeSelectedDocId}
-          onSelectDocId={(docId) =>
-            setSelectedPreviewDocByGroupId((prev) => ({ ...prev, [activeGroup.id]: docId }))
-          }
-          onUpdateDocType={handleUpdateDocType}
           onUpdateForm={(patch) => updateFormById(activeGroup.id, patch)}
           allDrafts={allDrafts}
           existingRecords={existingRecords}
-          splitViewMode={splitViewMode}
-          onQuickUploadFiles={(files) => void processSelectedFilesForGroup(activeGroup.id, files)}
+          matchedKskRecord={activeMatchedKskRecord}
+          onOpenKskPicker={openKskPickerModal}
         />
 
         {/* Primary Action Footer */}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { UserProfile, KhoiNode, BanNode, PhongNode } from '../types';
 import {
   Building2,
@@ -6,19 +6,14 @@ import {
   Edit2,
   Trash2,
   Search,
-  Download,
   FolderTree,
-  CheckCircle2,
   FileSpreadsheet,
   RotateCcw,
   Save,
   X,
   ChevronRight,
-  ChevronDown,
   Layers,
-  Users,
-  Network,
-  Sparkles,
+  MapPin,
 } from 'lucide-react';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
 import { OrgGoogleSheetSyncModal } from './OrgGoogleSheetSyncModal';
@@ -40,7 +35,18 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
   const [localHierarchy, setLocalHierarchy] = useState<KhoiNode[]>(organizationHierarchy);
   const [orgSearch, setOrgSearch] = useState('');
 
-  React.useEffect(() => {
+  // Miller Columns active selections
+  const [selectedTeamId, setSelectedTeamId] = useState<string>(
+    organizationHierarchy?.[0]?.id || ''
+  );
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(
+    organizationHierarchy?.[0]?.bans?.[0]?.id || ''
+  );
+
+  // Inline quick-add for Part (Bộ phận / Phòng) in Column 3
+  const [quickPartName, setQuickPartName] = useState('');
+
+  useEffect(() => {
     if (organizationHierarchy && organizationHierarchy.length > 0) {
       setLocalHierarchy(organizationHierarchy);
     }
@@ -52,11 +58,13 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
   const [targetTeamId, setTargetTeamId] = useState<string>('');
   const [targetGroupId, setTargetGroupId] = useState<string>('');
   const [targetPartId, setTargetPartId] = useState<string>('');
+  const [destTeamId, setDestTeamId] = useState<string>('');
+  const [destGroupId, setDestGroupId] = useState<string>('');
   const [inputNodeName, setInputNodeName] = useState<string>('');
   const [isSavingOrg, setIsSavingOrg] = useState(false);
 
   const orgStats = useMemo(() => {
-    let totalTeams = localHierarchy.length;
+    const totalTeams = localHierarchy.length;
     let totalGroups = 0;
     let totalParts = 0;
     localHierarchy.forEach((k) => {
@@ -100,6 +108,43 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
       .filter(Boolean) as KhoiNode[];
   }, [localHierarchy, orgSearch]);
 
+  // Keep active Team & Group valid when filtering or updating hierarchy
+  const activeTeam = useMemo(() => {
+    if (filteredHierarchy.length === 0) return null;
+    return filteredHierarchy.find((k) => k.id === selectedTeamId) || filteredHierarchy[0];
+  }, [filteredHierarchy, selectedTeamId]);
+
+  const activeGroup = useMemo(() => {
+    if (!activeTeam || activeTeam.bans.length === 0) return null;
+    return activeTeam.bans.find((b) => b.id === selectedGroupId) || activeTeam.bans[0];
+  }, [activeTeam, selectedGroupId]);
+
+  useEffect(() => {
+    if (activeTeam && activeTeam.id !== selectedTeamId) {
+      setSelectedTeamId(activeTeam.id);
+    }
+  }, [activeTeam, selectedTeamId]);
+
+  useEffect(() => {
+    if (activeGroup && activeGroup.id !== selectedGroupId) {
+      setSelectedGroupId(activeGroup.id);
+    } else if (!activeGroup && selectedGroupId) {
+      setSelectedGroupId('');
+    }
+  }, [activeGroup, selectedGroupId]);
+
+  const saveNewHierarchy = async (newHierarchy: KhoiNode[]) => {
+    setLocalHierarchy(newHierarchy);
+    if (onSaveOrganizationHierarchy) {
+      setIsSavingOrg(true);
+      try {
+        await onSaveOrganizationHierarchy(newHierarchy);
+      } finally {
+        setIsSavingOrg(false);
+      }
+    }
+  };
+
   const openAddTeam = () => {
     setInputNodeName('');
     setModalType('add_team');
@@ -112,11 +157,10 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
   };
 
   const handleDeleteTeam = (teamId: string, teamName: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa Team (Khối) "${teamName}" cùng toàn bộ Group và Part bên trong?`)) {
+    if (!confirm(`Bạn có chắc chắn muốn xóa Khối "${teamName}" cùng toàn bộ Ban và Bộ phận bên trong?`)) {
       return;
     }
     const updated = localHierarchy.filter((k) => k.id !== teamId);
-    setLocalHierarchy(updated);
     void saveNewHierarchy(updated);
   };
 
@@ -129,12 +173,14 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
   const openEditGroup = (teamId: string, b: BanNode) => {
     setTargetTeamId(teamId);
     setTargetGroupId(b.id);
+    setDestTeamId(teamId);
+    setDestGroupId(b.id);
     setInputNodeName(b.name);
     setModalType('edit_group');
   };
 
   const handleDeleteGroup = (teamId: string, groupId: string, groupName: string) => {
-    if (!confirm(`Bạn có chắc muốn xóa Group (Ban) "${groupName}"?`)) return;
+    if (!confirm(`Bạn có chắc chắn muốn xóa Ban "${groupName}" cùng các Bộ phận bên trong?`)) return;
     const updated = localHierarchy.map((k) => {
       if (k.id === teamId) {
         return {
@@ -144,7 +190,6 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
       }
       return k;
     });
-    setLocalHierarchy(updated);
     void saveNewHierarchy(updated);
   };
 
@@ -159,12 +204,14 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
     setTargetTeamId(teamId);
     setTargetGroupId(groupId);
     setTargetPartId(p.id);
+    setDestTeamId(teamId);
+    setDestGroupId(groupId);
     setInputNodeName(p.name);
     setModalType('edit_part');
   };
 
   const handleDeletePart = (teamId: string, groupId: string, partId: string, partName: string) => {
-    if (!confirm(`Bạn có chắc muốn xóa Part (Bộ phận) "${partName}"?`)) return;
+    if (!confirm(`Bạn có chắc muốn xóa Bộ phận "${partName}"?`)) return;
     try {
       const updated = localHierarchy.map((k) => {
         if (k.id === teamId) {
@@ -183,11 +230,47 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
         }
         return k;
       });
-      setLocalHierarchy(updated);
       void saveNewHierarchy(updated);
     } catch (err) {
       alert('Không thể xóa bộ phận: ' + (err as Error).message);
     }
+  };
+
+  // Inline quick add Part (Column 3)
+  const handleQuickAddPart = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || !activeTeam || !activeGroup) return;
+    const trimmed = quickPartName.trim().toUpperCase();
+    if (!trimmed) return;
+
+    const exists = activeGroup.phongs.some(
+      (p) => p.name.trim().toUpperCase() === trimmed
+    );
+    if (exists) {
+      alert(`Bộ phận "${trimmed}" đã tồn tại trong Ban "${activeGroup.name}".`);
+      return;
+    }
+
+    const updated = localHierarchy.map((k) => {
+      if (k.id === activeTeam.id) {
+        return {
+          ...k,
+          bans: k.bans.map((b) => {
+            if (b.id === activeGroup.id) {
+              return {
+                ...b,
+                phongs: [...b.phongs, { id: `part_${Date.now()}`, name: trimmed }],
+              };
+            }
+            return b;
+          }),
+        };
+      }
+      return k;
+    });
+
+    setQuickPartName('');
+    void saveNewHierarchy(updated);
   };
 
   const handleModalSubmit = (e: React.FormEvent) => {
@@ -201,19 +284,23 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
     let updated: KhoiNode[] = [...localHierarchy];
 
     if (modalType === 'add_team') {
+      const newTeamId = `team_${Date.now()}`;
       const newTeam: KhoiNode = {
-        id: `team_${Date.now()}`,
+        id: newTeamId,
         name: trimmed,
         bans: [],
       };
       updated.push(newTeam);
+      setSelectedTeamId(newTeamId);
+      setSelectedGroupId('');
     } else if (modalType === 'edit_team') {
       updated = updated.map((k) => (k.id === targetTeamId ? { ...k, name: trimmed } : k));
     } else if (modalType === 'add_group') {
+      const newGroupId = `group_${Date.now()}`;
       updated = updated.map((k) => {
         if (k.id === targetTeamId) {
           const newBan: BanNode = {
-            id: `group_${Date.now()}`,
+            id: newGroupId,
             name: trimmed,
             phongs: [{ id: `part_${Date.now()}_default`, name: trimmed }],
           };
@@ -224,16 +311,49 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
         }
         return k;
       });
+      setSelectedTeamId(targetTeamId);
+      setSelectedGroupId(newGroupId);
     } else if (modalType === 'edit_group') {
-      updated = updated.map((k) => {
-        if (k.id === targetTeamId) {
-          return {
-            ...k,
-            bans: k.bans.map((b) => (b.id === targetGroupId ? { ...b, name: trimmed } : b)),
-          };
+      const effectiveDestTeamId = destTeamId || targetTeamId;
+      if (effectiveDestTeamId === targetTeamId) {
+        // Rename in place
+        updated = updated.map((k) => {
+          if (k.id === targetTeamId) {
+            return {
+              ...k,
+              bans: k.bans.map((b) => (b.id === targetGroupId ? { ...b, name: trimmed } : b)),
+            };
+          }
+          return k;
+        });
+      } else {
+        // Move Ban (along with all its Phongs) to another Khối
+        const sourceTeam = updated.find((k) => k.id === targetTeamId);
+        const movingBan = sourceTeam?.bans.find((b) => b.id === targetGroupId);
+        const destTeam = updated.find((k) => k.id === effectiveDestTeamId);
+        if (!movingBan || !destTeam) return;
+
+        const dupInDest = destTeam.bans.some(
+          (b) => b.name.trim().toUpperCase() === trimmed
+        );
+        if (dupInDest) {
+          alert(`Khối "${destTeam.name}" đã có Ban tên "${trimmed}". Vui lòng đổi tên khác hoặc chọn Khối khác.`);
+          return;
         }
-        return k;
-      });
+
+        const movedBan: BanNode = { ...movingBan, name: trimmed };
+        updated = updated.map((k) => {
+          if (k.id === targetTeamId) {
+            return { ...k, bans: k.bans.filter((b) => b.id !== targetGroupId) };
+          }
+          if (k.id === effectiveDestTeamId) {
+            return { ...k, bans: [...k.bans, movedBan] };
+          }
+          return k;
+        });
+        setSelectedTeamId(effectiveDestTeamId);
+        setSelectedGroupId(targetGroupId);
+      }
     } else if (modalType === 'add_part') {
       updated = updated.map((k) => {
         if (k.id === targetTeamId) {
@@ -253,39 +373,70 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
         return k;
       });
     } else if (modalType === 'edit_part') {
-      updated = updated.map((k) => {
-        if (k.id === targetTeamId) {
-          return {
-            ...k,
-            bans: k.bans.map((b) => {
-              if (b.id === targetGroupId) {
-                return {
-                  ...b,
-                  phongs: b.phongs.map((p) => (p.id === targetPartId ? { ...p, name: trimmed } : p)),
-                };
-              }
-              return b;
-            }),
-          };
+      const effectiveDestTeamId = destTeamId || targetTeamId;
+      const effectiveDestGroupId = destGroupId || targetGroupId;
+
+      if (effectiveDestTeamId === targetTeamId && effectiveDestGroupId === targetGroupId) {
+        // Rename in place
+        updated = updated.map((k) => {
+          if (k.id === targetTeamId) {
+            return {
+              ...k,
+              bans: k.bans.map((b) => {
+                if (b.id === targetGroupId) {
+                  return {
+                    ...b,
+                    phongs: b.phongs.map((p) => (p.id === targetPartId ? { ...p, name: trimmed } : p)),
+                  };
+                }
+                return b;
+              }),
+            };
+          }
+          return k;
+        });
+      } else {
+        // Move Part to another Khối / Ban
+        const destTeam = updated.find((k) => k.id === effectiveDestTeamId);
+        const destBan = destTeam?.bans.find((b) => b.id === effectiveDestGroupId);
+        if (!destTeam || !destBan) {
+          alert('Vui lòng chọn Ban đích hợp lệ.');
+          return;
         }
-        return k;
-      });
+
+        const dupInDest = destBan.phongs.some(
+          (p) => p.name.trim().toUpperCase() === trimmed
+        );
+        if (dupInDest) {
+          alert(`Ban "${destBan.name}" (${destTeam.name}) đã có Bộ phận "${trimmed}". Vui lòng chọn tên hoặc Ban đích khác.`);
+          return;
+        }
+
+        updated = updated.map((k) => {
+          let nextBans = k.bans;
+          if (k.id === targetTeamId) {
+            nextBans = nextBans.map((b) =>
+              b.id === targetGroupId
+                ? { ...b, phongs: b.phongs.filter((p) => p.id !== targetPartId) }
+                : b
+            );
+          }
+          if (k.id === effectiveDestTeamId) {
+            nextBans = nextBans.map((b) =>
+              b.id === effectiveDestGroupId
+                ? { ...b, phongs: [...b.phongs, { id: targetPartId, name: trimmed }] }
+                : b
+            );
+          }
+          return { ...k, bans: nextBans };
+        });
+        setSelectedTeamId(effectiveDestTeamId);
+        setSelectedGroupId(effectiveDestGroupId);
+      }
     }
 
     void saveNewHierarchy(updated);
     setModalType(null);
-  };
-
-  const saveNewHierarchy = async (newHierarchy: KhoiNode[]) => {
-    setLocalHierarchy(newHierarchy);
-    if (onSaveOrganizationHierarchy) {
-      setIsSavingOrg(true);
-      try {
-        await onSaveOrganizationHierarchy(newHierarchy);
-      } finally {
-        setIsSavingOrg(false);
-      }
-    }
   };
 
   const handleResetDefaultHierarchy = () => {
@@ -295,254 +446,438 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 text-white p-6 rounded-2xl shadow-lg relative overflow-hidden">
-        <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative z-10">
-          <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">
-              <FolderTree className="w-3.5 h-3.5" />
-              <span>Cài đặt tiêu chuẩn chung</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+    <div className="space-y-3">
+      {/* Compact Single-Row Top Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        {/* Left: Title + Compact Stat Badges */}
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+            <FolderTree className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
               Quản Lý Cơ Cấu Tổ Chức
             </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-2xl leading-relaxed">
-              Hệ thống quản lý phân cấp trực quan Team (Khối) → Group (Ban) → Part (Bộ phận).
-            </p>
           </div>
-
-          {isAdmin && (
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsOrgGoogleSheetModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-                <span>Đồng Bộ Từ Google Sheets</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={openAddTeam}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Thêm Team Mới</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleResetDefaultHierarchy}
-                className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-semibold backdrop-blur-xs transition cursor-pointer"
-                title="Khôi phục danh mục cơ cấu chuẩn ban đầu"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Khôi Phục Mẫu</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Quick Stats Cards */}
-        <div className="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-emerald-800/60 relative z-10">
-          <div className="bg-white/10 backdrop-blur-xs rounded-xl px-3.5 py-2.5 flex items-center justify-between border border-white/10">
-            <span className="text-xs text-emerald-200 font-medium">Team (Khối)</span>
-            <span className="text-xl sm:text-2xl font-black text-white">{orgStats.totalTeams}</span>
-          </div>
-          <div className="bg-white/10 backdrop-blur-xs rounded-xl px-3.5 py-2.5 flex items-center justify-between border border-white/10">
-            <span className="text-xs text-emerald-200 font-medium">Group (Ban)</span>
-            <span className="text-xl sm:text-2xl font-black text-white">{orgStats.totalGroups}</span>
-          </div>
-          <div className="bg-white/10 backdrop-blur-xs rounded-xl px-3.5 py-2.5 flex items-center justify-between border border-white/10">
-            <span className="text-xs text-emerald-200 font-medium">Part (Bộ Phận)</span>
-            <span className="text-xl sm:text-2xl font-black text-white">{orgStats.totalParts}</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 shrink-0">
+            <span className="text-emerald-700">{orgStats.totalTeams} Khối</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-blue-700">{orgStats.totalGroups} Ban</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-800">{orgStats.totalParts} Bộ phận</span>
           </div>
         </div>
-      </div>
 
-      {/* Search & Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+        {/* Center: Quick Global Search */}
+        <div className="relative flex-1 max-w-md w-full">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={orgSearch}
             onChange={(e) => setOrgSearch(e.target.value)}
-            placeholder="Tìm kiếm nhanh Team, Ban, Bộ phận..."
-            className="w-full text-xs pl-10 pr-8 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-slate-50/50 font-medium text-slate-800 outline-none"
+            placeholder="Tìm nhanh Khối, Ban, Bộ phận / Điểm bếp..."
+            className="w-full text-xs pl-9 pr-8 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50/70 font-medium text-slate-800 outline-none transition"
           />
           {orgSearch && (
             <button
               type="button"
               onClick={() => setOrgSearch('')}
-              className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
               title="Xóa tìm kiếm"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 self-end sm:self-auto">
-          <span className="px-3 py-1.5 bg-emerald-50 text-emerald-800 rounded-lg border border-emerald-200">
-            Hiển thị: {filteredHierarchy.length} / {localHierarchy.length} Khối
-          </span>
-        </div>
+
+        {/* Right: Admin Actions */}
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsOrgGoogleSheetModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white text-emerald-800 hover:bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold transition cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Đồng Bộ Sheets</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openAddTeam}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm Khối</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetDefaultHierarchy}
+              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 rounded-xl text-xs font-semibold transition cursor-pointer"
+              title="Khôi phục danh mục cơ cấu chuẩn ban đầu"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Grid Card Layout for Teams */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredHierarchy.map((team) => {
-          const groupCount = team.bans.length;
-          const partCount = team.bans.reduce((acc, b) => acc + b.phongs.length, 0);
-
-          return (
-            <div
-              key={team.id}
-              className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden group"
-            >
-              {/* Team Header */}
-              <div className="p-3 bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <div className="min-w-0 flex items-center gap-2">
-                    <h3 className="text-sm font-black truncate text-white tracking-wide">
-                      {team.name}
-                    </h3>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-300 font-semibold shrink-0">
-                      {groupCount} Ban • {partCount} BP
+      {/* Main Unified Miller Columns Container (3 Linked Columns) */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+        {/* Breadcrumb & Status Bar */}
+        <div className="px-4 py-2 bg-slate-50/90 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-slate-600 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              Đang chọn:
+            </span>
+            {activeTeam ? (
+              <>
+                <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md truncate max-w-[200px]">
+                  {activeTeam.name}
+                </span>
+                {activeGroup && (
+                  <>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md truncate max-w-[240px]">
+                      {activeGroup.name}
                     </span>
-                  </div>
-                </div>
-
-                {isAdmin && (
-                  <div className="flex items-center gap-1 shrink-0 bg-white/10 p-1 rounded-lg backdrop-blur-xs">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); openAddGroup(team.id); }}
-                      className="p-1 text-emerald-300 hover:text-white hover:bg-white/20 rounded transition cursor-pointer"
-                      title="Thêm Ban mới vào Khối này"
-                    >
-                      <Plus className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); openEditTeam(team); }}
-                      className="p-1 text-slate-300 hover:text-white hover:bg-white/20 rounded transition cursor-pointer"
-                      title="Sửa tên Khối"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); handleDeleteTeam(team.id, team.name); }}
-                      className="p-1 text-rose-300 hover:text-white hover:bg-rose-500/50 rounded transition cursor-pointer"
-                      title="Xóa Khối"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      ({activeGroup.phongs.length} bộ phận)
+                    </span>
+                  </>
                 )}
+              </>
+            ) : (
+              <span className="italic text-slate-400">Không tìm thấy đơn vị phù hợp</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px]">
+            {orgSearch.trim() && (
+              <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                Đang lọc: {filteredHierarchy.length} Khối khớp
+              </span>
+            )}
+            {isSavingOrg && (
+              <span className="text-emerald-700 font-semibold animate-pulse">
+                Đang lưu thay đổi...
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 3 Linked Columns */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 lg:h-[calc(100vh-14rem)] lg:min-h-[460px] lg:max-h-[760px]">
+          {/* COLUMN 1: KHỐI (TEAM) */}
+          <div className="lg:col-span-3 flex flex-col min-h-[220px] lg:min-h-0 bg-slate-50/40">
+            <div className="px-3.5 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  1. Khối (Team)
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
+                  {filteredHierarchy.length}
+                </span>
               </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={openAddTeam}
+                  className="p-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer"
+                  title="Thêm Khối mới"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-              {/* Groups & Parts List inside Team */}
-              <div className="p-3 space-y-2 flex-1 bg-slate-50/40">
-                {team.bans.length === 0 ? (
-                  <div className="py-4 text-center text-xs text-slate-400 italic">
-                    Chưa có Ban nào trong Khối này. Nhấn [+] để thêm Ban.
-                  </div>
-                ) : (
-                  team.bans.map((group) => (
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              {filteredHierarchy.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400 italic">
+                  Không có Khối nào khớp từ khóa.
+                </div>
+              ) : (
+                filteredHierarchy.map((team) => {
+                  const isSelected = activeTeam?.id === team.id;
+                  const partCount = team.bans.reduce((acc, b) => acc + b.phongs.length, 0);
+                  return (
                     <div
-                      key={group.id}
-                      className="bg-white rounded-xl border border-slate-200/80 p-2.5 shadow-2xs space-y-1.5"
+                      key={team.id}
+                      onClick={() => {
+                        setSelectedTeamId(team.id);
+                        setSelectedGroupId(team.bans[0]?.id || '');
+                      }}
+                      className={`group relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-all border ${
+                        isSelected
+                          ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 shadow-2xs'
+                          : 'bg-white border-transparent hover:border-slate-200 hover:bg-white text-slate-700'
+                      }`}
                     >
-                      {/* Group Header */}
-                      <div className="flex items-center justify-between gap-2 pb-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                          <span className="text-xs font-bold text-slate-900 truncate">
-                            {group.name}
-                          </span>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 font-semibold shrink-0">
-                            {group.phongs.length} BP
-                          </span>
+                      {isSelected && (
+                        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-600" />
+                      )}
+                      <div className="min-w-0 flex-1 pl-1">
+                        <div className={`text-xs truncate ${isSelected ? 'font-bold text-emerald-950' : 'font-semibold text-slate-800'}`}>
+                          {team.name}
                         </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          {team.bans.length} Ban · {partCount} BP
+                        </div>
+                      </div>
 
+                      <div className="flex items-center gap-0.5 shrink-0">
                         {isAdmin && (
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className={`flex items-center gap-0.5 transition ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                             <button
                               type="button"
-                              onClick={(e) => { e.stopPropagation(); openAddPart(team.id, group.id); }}
-                              className="p-1 text-emerald-700 hover:bg-emerald-50 rounded cursor-pointer"
-                              title="Thêm Bộ phận / Phòng vào Ban này"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); openEditGroup(team.id, group); }}
-                              className="p-1 text-slate-500 hover:text-emerald-700 rounded cursor-pointer"
-                              title="Sửa tên Ban"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditTeam(team);
+                              }}
+                              className="p-1 text-slate-400 hover:text-emerald-700 hover:bg-emerald-100/70 rounded cursor-pointer"
+                              title="Đổi tên Khối"
                             >
                               <Edit2 className="w-3 h-3" />
                             </button>
                             <button
                               type="button"
-                              onClick={(e) => { e.stopPropagation(); handleDeleteGroup(team.id, group.id, group.name); }}
-                              className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteTeam(team.id, team.name);
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                              title="Xóa Khối"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                        <ChevronRight
+                          className={`w-3.5 h-3.5 shrink-0 transition ${
+                            isSelected ? 'text-emerald-600 translate-x-0.5' : 'text-slate-300'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* COLUMN 2: BAN (GROUP) */}
+          <div className="lg:col-span-3 flex flex-col min-h-[220px] lg:min-h-0 bg-slate-50/20">
+            <div className="px-3.5 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider truncate">
+                  2. Ban (Group)
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                  {activeTeam?.bans.length || 0}
+                </span>
+              </div>
+              {isAdmin && activeTeam && (
+                <button
+                  type="button"
+                  onClick={() => openAddGroup(activeTeam.id)}
+                  className="p-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition cursor-pointer shrink-0"
+                  title={`Thêm Ban mới vào Khối ${activeTeam.name}`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              {!activeTeam ? (
+                <div className="py-10 text-center text-xs text-slate-400 italic">
+                  Chọn một Khối bên trái để xem danh sách Ban.
+                </div>
+              ) : activeTeam.bans.length === 0 ? (
+                <div className="py-10 px-4 text-center space-y-2">
+                  <p className="text-xs text-slate-400 italic">
+                    Khối <strong>{activeTeam.name}</strong> chưa có Ban nào.
+                  </p>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => openAddGroup(activeTeam.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Thêm Ban đầu tiên</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                activeTeam.bans.map((group) => {
+                  const isSelected = activeGroup?.id === group.id;
+                  return (
+                    <div
+                      key={group.id}
+                      onClick={() => setSelectedGroupId(group.id)}
+                      className={`group relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-all border ${
+                        isSelected
+                          ? 'bg-blue-50/90 border-blue-300 text-blue-950 shadow-2xs'
+                          : 'bg-white border-transparent hover:border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {isSelected && (
+                        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-600" />
+                      )}
+                      <div className="min-w-0 flex-1 pl-1">
+                        <div className={`text-xs truncate ${isSelected ? 'font-bold text-blue-950' : 'font-semibold text-slate-800'}`}>
+                          {group.name}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          {group.phongs.length} Bộ phận / Phòng
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {isAdmin && (
+                          <div className={`flex items-center gap-0.5 transition ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditGroup(activeTeam.id, group);
+                              }}
+                              className="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-100/70 rounded cursor-pointer"
+                              title="Đổi tên Ban"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteGroup(activeTeam.id, group.id, group.name);
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
                               title="Xóa Ban"
                             >
                               <Trash2 className="w-3 h-3" />
                             </button>
                           </div>
                         )}
-                      </div>
-
-                      {/* Parts (Bộ phận / Phòng) Pills */}
-                      <div className="flex flex-wrap gap-1 pt-0.5 border-t border-slate-100 pt-1.5">
-                        {group.phongs.length === 0 ? (
-                          <span className="text-[11px] text-slate-400 italic">Chưa có phòng ban</span>
-                        ) : (
-                          group.phongs.map((part) => (
-                            <div
-                              key={part.id}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-medium text-slate-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-900 transition"
-                            >
-                              <span className="truncate max-w-[130px]">{part.name}</span>
-                              {isAdmin && (
-                                <div className="inline-flex items-center gap-0.5 ml-0.5 pl-0.5 border-l border-slate-200">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); openEditPart(team.id, group.id, part); }}
-                                    className="text-slate-400 hover:text-emerald-700 p-0.5 cursor-pointer"
-                                    title="Sửa phòng"
-                                  >
-                                    <Edit2 className="w-2.5 h-2.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); handleDeletePart(team.id, group.id, part.id, part.name); }}
-                                    className="text-slate-400 hover:text-rose-600 p-0.5 cursor-pointer"
-                                    title="Xóa phòng"
-                                  >
-                                    <Trash2 className="w-2.5 h-2.5" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          ))
-                        )}
+                        <ChevronRight
+                          className={`w-3.5 h-3.5 shrink-0 transition ${
+                            isSelected ? 'text-blue-600 translate-x-0.5' : 'text-slate-300'
+                          }`}
+                        />
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  );
+                })
+              )}
             </div>
-          );
-        })}
+          </div>
+
+          {/* COLUMN 3: BỘ PHẬN / PHÒNG (PART) */}
+          <div className="lg:col-span-6 flex flex-col min-h-[280px] lg:min-h-0 bg-white">
+            <div className="px-4 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <MapPin className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider truncate">
+                  3. Bộ Phận / Phòng (Part)
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold shrink-0">
+                  {activeGroup?.phongs.length || 0}
+                </span>
+              </div>
+
+              {isAdmin && activeTeam && activeGroup && (
+                <form onSubmit={handleQuickAddPart} className="flex items-center gap-1.5 flex-1 max-w-xs justify-end">
+                  <input
+                    type="text"
+                    value={quickPartName}
+                    onChange={(e) => setQuickPartName(e.target.value)}
+                    placeholder="+ Thêm nhanh bộ phận (Enter)..."
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50/80 text-slate-800 outline-none font-medium"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!quickPartName.trim() || isSavingOrg}
+                    className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-40 shrink-0"
+                    title="Thêm nhanh vào Ban đang chọn"
+                  >
+                    Thêm
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3.5">
+              {!activeTeam || !activeGroup ? (
+                <div className="h-full min-h-[200px] flex items-center justify-center text-xs text-slate-400 italic">
+                  Chọn một Ban ở cột giữa để xem và quản lý danh sách Bộ phận / Phòng.
+                </div>
+              ) : activeGroup.phongs.length === 0 ? (
+                <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center space-y-2">
+                  <p className="text-xs text-slate-400 italic">
+                    Ban <strong>{activeGroup.name}</strong> chưa có Bộ phận / Phòng nào.
+                  </p>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => openAddPart(activeTeam.id, activeGroup.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Thêm Bộ phận mới</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {activeGroup.phongs.map((part, idx) => (
+                    <div
+                      key={part.id}
+                      className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50/70 hover:bg-emerald-50/70 border border-slate-200/80 hover:border-emerald-300 transition"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] font-mono font-bold text-slate-400 w-5 shrink-0">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span
+                          className="text-xs font-semibold text-slate-800 group-hover:text-emerald-950 break-words leading-snug"
+                          title={part.name}
+                        >
+                          {part.name}
+                        </span>
+                      </div>
+
+                      {isAdmin && (
+                        <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition">
+                          <button
+                            type="button"
+                            onClick={() => openEditPart(activeTeam.id, activeGroup.id, part)}
+                            className="p-1 text-slate-400 hover:text-emerald-700 hover:bg-white rounded cursor-pointer"
+                            title="Sửa tên bộ phận"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePart(activeTeam.id, activeGroup.id, part.id, part.name)}
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-white rounded cursor-pointer"
+                            title="Xóa bộ phận"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Modal Thêm / Sửa Team, Group, Part */}
@@ -555,12 +890,12 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
                   <FolderTree className="w-4 h-4" />
                 </div>
                 <h3 className="font-bold text-base text-slate-900">
-                  {modalType === 'add_team' && 'Thêm Team (Khối) Mới'}
-                  {modalType === 'edit_team' && 'Đổi Tên Team (Khối)'}
-                  {modalType === 'add_group' && 'Thêm Group (Ban) Mới'}
-                  {modalType === 'edit_group' && 'Đổi Tên Group (Ban)'}
-                  {modalType === 'add_part' && 'Thêm Part (Bộ Phận / Phòng) Mới'}
-                  {modalType === 'edit_part' && 'Đổi Tên Part (Bộ Phận / Phòng)'}
+                  {modalType === 'add_team' && 'Thêm Khối (Team) Mới'}
+                  {modalType === 'edit_team' && 'Đổi Tên Khối (Team)'}
+                  {modalType === 'add_group' && 'Thêm Ban (Group) Mới'}
+                  {modalType === 'edit_group' && 'Chỉnh Sửa / Chuyển Khối Cho Ban'}
+                  {modalType === 'add_part' && 'Thêm Bộ Phận / Phòng Mới'}
+                  {modalType === 'edit_part' && 'Chỉnh Sửa / Điều Chuyển Bộ Phận'}
                 </h3>
               </div>
               <button
@@ -573,6 +908,58 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
             </div>
 
             <form onSubmit={handleModalSubmit} className="space-y-4">
+              {/* Chọn Khối đích khi Sửa / Chuyển Ban hoặc Bộ phận */}
+              {(modalType === 'edit_group' || modalType === 'edit_part') && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Thuộc Khối (Team) <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={destTeamId}
+                    onChange={(e) => {
+                      const nextTeamId = e.target.value;
+                      setDestTeamId(nextTeamId);
+                      if (modalType === 'edit_part') {
+                        const t = localHierarchy.find((k) => k.id === nextTeamId);
+                        setDestGroupId(t?.bans?.[0]?.id || '');
+                      }
+                    }}
+                    className="w-full text-xs sm:text-sm px-3.5 py-2.5 border border-emerald-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold text-emerald-950 bg-emerald-50/40"
+                  >
+                    {localHierarchy.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name} ({k.bans.length} Ban)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Chọn Ban đích khi Sửa / Chuyển Bộ phận */}
+              {modalType === 'edit_part' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Thuộc Ban (Group) <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={destGroupId}
+                    onChange={(e) => setDestGroupId(e.target.value)}
+                    className="w-full text-xs sm:text-sm px-3.5 py-2.5 border border-blue-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-bold text-blue-950 bg-blue-50/40"
+                    required
+                  >
+                    {(localHierarchy.find((k) => k.id === destTeamId)?.bans || []).length === 0 ? (
+                      <option value="">Khối này chưa có Ban nào</option>
+                    ) : (
+                      (localHierarchy.find((k) => k.id === destTeamId)?.bans || []).map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.phongs.length} Bộ phận)
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Tên Đơn Vị Tổ Chức <span className="text-rose-500">*</span>
@@ -583,10 +970,38 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
                   onChange={(e) => setInputNodeName(e.target.value)}
                   placeholder="Ví dụ: FS INNOVATION, TRADING, CULINARY..."
                   className="w-full text-xs sm:text-sm px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold uppercase text-slate-900 bg-slate-50/50"
-                  autoFocus
+                  autoFocus={modalType !== 'edit_group' && modalType !== 'edit_part'}
                   required
                 />
               </div>
+
+              {/* Banner xem trước điều chuyển */}
+              {modalType === 'edit_group' && destTeamId && destTeamId !== targetTeamId && (() => {
+                const srcTeam = localHierarchy.find((k) => k.id === targetTeamId);
+                const dstTeam = localHierarchy.find((k) => k.id === destTeamId);
+                const movingBan = srcTeam?.bans.find((b) => b.id === targetGroupId);
+                return (
+                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
+                    Sẽ chuyển Ban <strong>{inputNodeName.trim().toUpperCase() || movingBan?.name}</strong>{' '}
+                    (cùng <strong>{movingBan?.phongs.length || 0} bộ phận</strong> bên trong) từ{' '}
+                    <strong>{srcTeam?.name}</strong> → <strong className="text-emerald-700">{dstTeam?.name}</strong>.
+                  </div>
+                );
+              })()}
+
+              {modalType === 'edit_part' && (destTeamId !== targetTeamId || destGroupId !== targetGroupId) && (() => {
+                const srcTeam = localHierarchy.find((k) => k.id === targetTeamId);
+                const srcBan = srcTeam?.bans.find((b) => b.id === targetGroupId);
+                const dstTeam = localHierarchy.find((k) => k.id === destTeamId);
+                const dstBan = dstTeam?.bans.find((b) => b.id === destGroupId);
+                return (
+                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
+                    Sẽ chuyển Bộ phận <strong>{inputNodeName.trim().toUpperCase()}</strong> từ{' '}
+                    <strong>{srcTeam?.name} › {srcBan?.name}</strong> →{' '}
+                    <strong className="text-emerald-700">{dstTeam?.name} › {dstBan?.name || '—'}</strong>.
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
