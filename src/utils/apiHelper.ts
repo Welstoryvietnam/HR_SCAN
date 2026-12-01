@@ -48,7 +48,9 @@ export async function safeFetchJson<T = any>(
     } catch {
       // Nếu server/proxy trả về text hoặc HTML (ví dụ: lỗi Cloud Run, Vercel Edge, Nginx, hoặc 404/502)
       let sanitizedError = `Lỗi phản hồi từ máy chủ (HTTP ${res.status})`;
-      if (text.includes('NOT_FOUND') || text.includes('The page could not be found') || text.includes('hkg1::')) {
+      if (text.includes('FUNCTION_INVOCATION_FAILED') || res.status === 500) {
+        sanitizedError = 'Máy chủ API gặp lỗi nội bộ (HTTP 500 - FUNCTION_INVOCATION_FAILED). Chưa lưu được dữ liệu; vui lòng kiểm tra Runtime Logs trên Vercel.';
+      } else if (res.status === 404 || text.includes('NOT_FOUND') || text.includes('The page could not be found')) {
         sanitizedError = 'Không tìm thấy máy chủ API (HTTP 404). Chưa lưu được dữ liệu; hãy giữ nguyên trang và kiểm tra cấu hình máy chủ.';
       } else if (res.status === 405) {
         sanitizedError = 'API chưa được triển khai đúng trên máy chủ (HTTP 405). Vui lòng kiểm tra cấu hình Vercel.';

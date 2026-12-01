@@ -190,14 +190,14 @@ export const SettingsView: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (confirm('Khôi phục toàn bộ dữ liệu đào tạo về trạng thái mẫu ban đầu?')) {
+                if (confirm('Xóa toàn bộ dữ liệu đào tạo và đưa hệ thống về trạng thái trống ban đầu?')) {
                   resetAllData();
                 }
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Khôi phục dữ liệu mẫu</span>
+              <span>Xóa toàn bộ dữ liệu</span>
             </button>
           </div>
 

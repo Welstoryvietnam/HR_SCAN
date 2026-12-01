@@ -136,7 +136,7 @@ interface TrainingContextType {
 
 const TrainingContext = createContext<TrainingContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'TRAINING_MGMT_ASSISTANT_STATE_V1';
+const STORAGE_KEY = 'TRAINING_MGMT_ASSISTANT_STATE_V2';
 
 const LEGACY_USER_STORAGE_KEYS = [
   `${STORAGE_KEY}_users`,
@@ -906,7 +906,7 @@ export const TrainingProvider: React.FC<{
     setAuditLogs(initialAuditLogs);
     setSettings(initialSettings);
     setRoleConfigs(ROLE_CONFIGS);
-    logAction('KHÔI PHỤC DỮ LIỆU ĐÀO TẠO', 'Database', 'reset', 'Khôi phục dữ liệu đào tạo mẫu');
+    logAction('ĐẶT LẠI DỮ LIỆU ĐÀO TẠO', 'Database', 'reset', 'Đặt lại toàn bộ dữ liệu đào tạo về trạng thái trống');
   };
 
   return (

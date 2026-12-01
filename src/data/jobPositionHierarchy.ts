@@ -1,4 +1,4 @@
-import { CongViecNode } from '../types';
+import type { CongViecNode } from '../types.js';
 
 /**
  * Danh mục chuẩn Hệ thống Công việc và Chức vụ tương ứng theo dữ liệu hình ảnh:

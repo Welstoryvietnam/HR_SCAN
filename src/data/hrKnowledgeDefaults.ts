@@ -1,8 +1,8 @@
-import {
+import type {
   HrSopItem,
   HrSopRegistrationItem,
   LaborLawDocumentItem,
-} from '../types';
+} from '../types.js';
 
 export const DEFAULT_HR_SOP_LIST: HrSopItem[] = [
   {

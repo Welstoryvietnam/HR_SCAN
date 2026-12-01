@@ -1,4 +1,4 @@
-import { TieuChuanLuongItem } from '../types';
+import type { TieuChuanLuongItem } from '../types.js';
 
 /**
  * Bảng thông tin tiêu chuẩn lương và phụ cấp theo dữ liệu chuẩn của doanh nghiệp

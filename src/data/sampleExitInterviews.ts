@@ -1,5 +1,5 @@
-import type { ExitInterviewRecord } from './exitInterviewTaxonomy';
-import { calculateTenure } from './exitInterviewTaxonomy';
+import type { ExitInterviewRecord } from './exitInterviewTaxonomy.js';
+import { calculateTenure } from './exitInterviewTaxonomy.js';
 
 export const RAW_SAMPLE_EXIT_INTERVIEWS = [
   {
