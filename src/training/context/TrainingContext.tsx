@@ -19,7 +19,12 @@ import {
   TraineeProgramSummary,
   RolePermissions,
   NavTab,
+  ProgramStatus,
 } from '../types';
+import {
+  WELSTORY_CURRICULUM_TEMPLATES,
+  WELSTORY_DEFAULT_TRAINERS,
+} from '../curriculumTemplates';
 import {
   initialPrograms,
   initialModules,
@@ -68,6 +73,17 @@ interface TrainingContextType {
   updateProgram: (id: string, program: Partial<TrainingProgram>) => void;
   deleteProgram: (id: string) => void;
   cloneProgram: (id: string) => void;
+  createProgramFromTemplate: (
+    templateId: string,
+    options?: {
+      cohortLabel?: string;
+      startDate?: string;
+      endDate?: string;
+      location?: string;
+      status?: ProgramStatus;
+    }
+  ) => TrainingProgram | null;
+  seedAllCurriculumTemplates: () => { programsAdded: number; modulesAdded: number; trainersAdded: number };
 
   // Module CRUD
   addModule: (module: Omit<TrainingModule, 'id'>) => void;
@@ -407,6 +423,212 @@ export const TrainingProvider: React.FC<{
     }));
     setModules((prev) => [...prev, ...clonedModules]);
     logAction('SAO CHÉP CHƯƠNG TRÌNH', 'TrainingProgram', newId, `Sao chép từ ${original.title}`);
+  };
+
+  const ensureTemplateTrainers = (ownerNames: string[]): { trainerIdByOwner: Map<string, string>; addedTrainers: Trainer[] } => {
+    const trainerIdByOwner = new Map<string, string>();
+    const existingByName = new Map(trainers.map((t) => [t.name.trim().toLowerCase(), t]));
+    const addedTrainers: Trainer[] = [];
+
+    ownerNames.forEach((rawOwner) => {
+      const normalized = rawOwner.trim().toLowerCase();
+      if (trainerIdByOwner.has(normalized)) return;
+
+      const existing = existingByName.get(normalized);
+      if (existing) {
+        trainerIdByOwner.set(normalized, existing.id);
+        return;
+      }
+
+      const defaultDef = WELSTORY_DEFAULT_TRAINERS.find((t) => t.name.trim().toLowerCase() === normalized);
+      const newTrainer: Trainer = defaultDef
+        ? { ...defaultDef }
+        : {
+            id: `trn-ws-${Date.now()}-${addedTrainers.length + 1}`,
+            code: `GV-WS-${trainers.length + addedTrainers.length + 1}`,
+            name: rawOwner.trim(),
+            email: '',
+            phone: '',
+            specialty: rawOwner.trim(),
+            organization: 'Samsung Welstory Vietnam (Nội bộ)',
+            isInternal: true,
+            bio: 'Đơn vị phụ trách đào tạo theo khung chương trình chuẩn.',
+            rating: 5.0,
+          };
+      existingByName.set(normalized, newTrainer);
+      addedTrainers.push(newTrainer);
+      trainerIdByOwner.set(normalized, newTrainer.id);
+    });
+
+    if (addedTrainers.length > 0) {
+      setTrainers((prev) => [...prev, ...addedTrainers]);
+    }
+    return { trainerIdByOwner, addedTrainers };
+  };
+
+  const createProgramFromTemplate = (
+    templateId: string,
+    options?: {
+      cohortLabel?: string;
+      startDate?: string;
+      endDate?: string;
+      location?: string;
+      status?: ProgramStatus;
+    }
+  ): TrainingProgram | null => {
+    const template = WELSTORY_CURRICULUM_TEMPLATES.find((t) => t.id === templateId);
+    if (!template) return null;
+
+    const nowDate = new Date();
+    const defaultStart = nowDate.toISOString().split('T')[0];
+    const defaultEnd = new Date(nowDate.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const nowIso = nowDate.toISOString();
+
+    const cohortSuffix = options?.cohortLabel?.trim();
+    const existingSameCodeCount = programs.filter((p) => p.code.startsWith(template.code)).length;
+    const generatedCode =
+      existingSameCodeCount === 0
+        ? template.code
+        : `${template.code}-${String(existingSameCodeCount + 1).padStart(2, '0')}`;
+
+    const ownerNames = Array.from(new Set(template.modules.map((m) => m.owner)));
+    const { trainerIdByOwner } = ensureTemplateTrainers(ownerNames);
+    const hrTrainerId = trainerIdByOwner.get('nhân sự');
+
+    const newProgramId = `prg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newProgram: TrainingProgram = {
+      id: newProgramId,
+      code: generatedCode,
+      title: cohortSuffix ? `${template.title} — ${cohortSuffix}` : template.title,
+      description: template.description,
+      type: template.category,
+      targetAudience: template.targetAudience,
+      department: template.department,
+      responsiblePerson: template.responsiblePerson,
+      leadTrainerId: hrTrainerId,
+      startDate: options?.startDate || defaultStart,
+      endDate: options?.endDate || defaultEnd,
+      status: options?.status || 'Planned',
+      passingScore: template.passingScore,
+      scoringWeights: {
+        ...settings.defaultScoringWeights,
+        passingScore: template.passingScore,
+      },
+      location: options?.location?.trim() || template.location,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const newModules: TrainingModule[] = template.modules.map((m, idx) => ({
+      id: `mod-${Date.now()}-${idx + 1}-${Math.random().toString(36).slice(2, 5)}`,
+      programId: newProgramId,
+      code: m.code,
+      title: m.title,
+      objective: m.content ? m.content.replace(/\n/g, ' | ') : `Hoàn thành nội dung: ${m.title}`,
+      content: m.content,
+      trainerId: trainerIdByOwner.get(m.owner.trim().toLowerCase()),
+      durationHours: m.durationHours ?? 0,
+      trainingType: m.trainingType,
+      location: m.location,
+      passingScore: template.passingScore,
+      status: 'Scheduled',
+      orderIndex: m.orderIndex,
+      sessionIds: [],
+    }));
+
+    setPrograms((prev) => [newProgram, ...prev]);
+    setModules((prev) => [...prev, ...newModules]);
+    logAction(
+      'TẠO TỪ KHUNG CHUẨN',
+      'TrainingProgram',
+      newProgramId,
+      `Khởi tạo chương trình "${newProgram.title}" (${newProgram.code}) với ${newModules.length} nội dung từ khung chuẩn Welstory`
+    );
+    return newProgram;
+  };
+
+  const seedAllCurriculumTemplates = () => {
+    const existingCodes = new Set(programs.map((p) => p.code.trim().toUpperCase()));
+    const existingTitles = new Set(programs.map((p) => p.title.trim().toLowerCase()));
+    const toCreate = WELSTORY_CURRICULUM_TEMPLATES.filter(
+      (t) => !existingCodes.has(t.code.toUpperCase()) && !existingTitles.has(t.title.toLowerCase())
+    );
+
+    const allOwners = Array.from(new Set(WELSTORY_DEFAULT_TRAINERS.map((t) => t.name)));
+    const { trainerIdByOwner, addedTrainers } = ensureTemplateTrainers(allOwners);
+
+    if (toCreate.length === 0) {
+      return { programsAdded: 0, modulesAdded: 0, trainersAdded: addedTrainers.length };
+    }
+
+    const nowDate = new Date();
+    const defaultStart = nowDate.toISOString().split('T')[0];
+    const defaultEnd = new Date(nowDate.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const nowIso = nowDate.toISOString();
+    const hrTrainerId = trainerIdByOwner.get('nhân sự');
+
+    const createdPrograms: TrainingProgram[] = [];
+    const createdModules: TrainingModule[] = [];
+
+    toCreate.forEach((template, tIdx) => {
+      const prgId = `prg-ws-${template.code.toLowerCase()}-${Date.now()}-${tIdx}`;
+      createdPrograms.push({
+        id: prgId,
+        code: template.code,
+        title: template.title,
+        description: template.description,
+        type: template.category,
+        targetAudience: template.targetAudience,
+        department: template.department,
+        responsiblePerson: template.responsiblePerson,
+        leadTrainerId: hrTrainerId,
+        startDate: defaultStart,
+        endDate: defaultEnd,
+        status: 'Planned',
+        passingScore: template.passingScore,
+        scoringWeights: {
+          ...settings.defaultScoringWeights,
+          passingScore: template.passingScore,
+        },
+        location: template.location,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      template.modules.forEach((m, mIdx) => {
+        createdModules.push({
+          id: `mod-ws-${template.code.toLowerCase()}-${mIdx + 1}-${Date.now()}`,
+          programId: prgId,
+          code: m.code,
+          title: m.title,
+          objective: m.content ? m.content.replace(/\n/g, ' | ') : `Hoàn thành nội dung: ${m.title}`,
+          content: m.content,
+          trainerId: trainerIdByOwner.get(m.owner.trim().toLowerCase()),
+          durationHours: m.durationHours ?? 0,
+          trainingType: m.trainingType,
+          location: m.location,
+          passingScore: template.passingScore,
+          status: 'Scheduled',
+          orderIndex: m.orderIndex,
+          sessionIds: [],
+        });
+      });
+    });
+
+    setPrograms((prev) => [...createdPrograms, ...prev]);
+    setModules((prev) => [...prev, ...createdModules]);
+    logAction(
+      'NẠP KHUNG CHUẨN WELSTORY',
+      'TrainingProgram',
+      'welstory-templates',
+      `Đã nạp ${createdPrograms.length} chương trình, ${createdModules.length} nội dung đào tạo và ${addedTrainers.length} đơn vị phụ trách từ khung chuẩn Welstory`
+    );
+
+    return {
+      programsAdded: createdPrograms.length,
+      modulesAdded: createdModules.length,
+      trainersAdded: addedTrainers.length,
+    };
   };
 
   // MODULE OPERATIONS
@@ -931,6 +1153,8 @@ export const TrainingProvider: React.FC<{
         updateProgram,
         deleteProgram,
         cloneProgram,
+        createProgramFromTemplate,
+        seedAllCurriculumTemplates,
         addModule,
         updateModule,
         deleteModule,

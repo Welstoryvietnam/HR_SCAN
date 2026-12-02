@@ -148,11 +148,16 @@ export const STATUS_MAP_VI: Record<string, string> = {
 };
 
 export const TRAINING_TYPE_MAP_VI: Record<string, string> = {
+  'Thăng tiến': 'Thăng tiến',
+  'Hội nhập': 'Hội nhập',
+  'Nguồn kế cận': 'Nguồn kế cận',
+  'Tuyển ngoài': 'Tuyển ngoài',
   'Classroom': 'Đào tạo trực tiếp',
+  'Offline': 'Đào tạo trực tiếp',
   'Online': 'Đào tạo trực tuyến',
   'Hybrid': 'Đào tạo kết hợp',
   'E-learning': 'Đào tạo trực tuyến tự học',
-  'OJT': 'Đào tạo tại nơi làm việc',
+  'OJT': 'Đào tạo thực hành tại địa điểm (OJT)',
   'Leadership': 'Lãnh đạo & Quản lý',
   'Technical': 'Kỹ thuật chuyên môn',
   'Soft Skills': 'Kỹ năng mềm',

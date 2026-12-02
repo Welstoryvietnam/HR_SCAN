@@ -40,6 +40,8 @@ import { useTraining } from '../context/TrainingContext';
 import { TrainingProgram, ProgramStatus, ProgramType } from '../types';
 import { getProgramProgress, getProgramTotalHours, exportToExcel, formatVND } from '../utils/calculations';
 import { ProgramDetailDrawer } from './ProgramDetailDrawer';
+import { CurriculumTemplatesModal } from './CurriculumTemplatesModal';
+import { WELSTORY_CURRICULUM_TEMPLATES } from '../curriculumTemplates';
 import { ROLE_CONFIGS } from '../utils/rbac';
 
 interface ProgramsViewProps {
@@ -56,6 +58,10 @@ const statusColors: Record<ProgramStatus, { bg: string; text: string; border: st
 };
 
 const PROGRAM_TYPES: ProgramType[] = [
+  'Thăng tiến',
+  'Hội nhập',
+  'Nguồn kế cận',
+  'Tuyển ngoài',
   'Leadership',
   'Technical',
   'Soft Skills',
@@ -107,6 +113,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({ initialSelectedProgr
   // Modals & Drawers
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(initialSelectedProgramId || null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState(false);
   const [editingProgram, setEditingProgram] = useState<TrainingProgram | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [actionSuccessToast, setActionSuccessToast] = useState<string | null>(null);
@@ -609,14 +616,24 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({ initialSelectedProgr
           </button>
 
           {roleConfig.permissions.canCreateProgram && (
-            <button
-              id="create-program-btn"
-              onClick={handleOpenCreate}
-              className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Tạo chương trình mới</span>
-            </button>
+            <>
+              <button
+                id="open-curriculum-templates-btn"
+                onClick={() => setIsTemplatesModalOpen(true)}
+                className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>Khung mẫu chuẩn ({WELSTORY_CURRICULUM_TEMPLATES.length})</span>
+              </button>
+              <button
+                id="create-program-btn"
+                onClick={handleOpenCreate}
+                className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tạo chương trình mới</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1536,6 +1553,13 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({ initialSelectedProgr
           </div>
         </div>
       )}
+
+      {/* Standard Welstory Curriculum Templates Modal */}
+      <CurriculumTemplatesModal
+        isOpen={isTemplatesModalOpen}
+        onClose={() => setIsTemplatesModalOpen(false)}
+        onSuccessToast={(msg) => showToast(msg)}
+      />
     </div>
   );
 };

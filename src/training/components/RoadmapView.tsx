@@ -65,6 +65,10 @@ interface QuickAddFormData {
 }
 
 const PROGRAM_TYPES: { id: ProgramType; label: string; color: string; bg: string; border: string }[] = [
+  { id: 'Thăng tiến', label: 'Thăng tiến', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
+  { id: 'Hội nhập', label: 'Hội nhập', color: 'text-teal-700', bg: 'bg-teal-50', border: 'border-teal-200' },
+  { id: 'Nguồn kế cận', label: 'Nguồn kế cận', color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-200' },
+  { id: 'Tuyển ngoài', label: 'Tuyển ngoài', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
   { id: 'Leadership', label: 'Lãnh đạo & Quản trị', color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-200' },
   { id: 'Technical', label: 'Công nghệ & CNTT', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
   { id: 'Soft Skills', label: 'Kỹ năng mềm', color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },

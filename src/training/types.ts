@@ -24,13 +24,47 @@ export type NavTab =
 
 export type ProgramStatus = 'Planned' | 'In Progress' | 'Completed' | 'Cancelled' | 'On Hold';
 
-export type ProgramType = 
-  | 'Leadership' 
-  | 'Technical' 
-  | 'Soft Skills' 
-  | 'Onboarding' 
-  | 'Compliance' 
+export type TrainingCategory =
+  | 'Thăng tiến'
+  | 'Hội nhập'
+  | 'Nguồn kế cận'
+  | 'Tuyển ngoài';
+
+export type ProgramType =
+  | TrainingCategory
+  | 'Leadership'
+  | 'Technical'
+  | 'Soft Skills'
+  | 'Onboarding'
+  | 'Compliance'
   | 'Sales & Marketing';
+
+export interface CurriculumTemplateModule {
+  code: string;
+  title: string;
+  content?: string;
+  durationHours: number | null; // null = linh hoạt / OJT tại địa điểm
+  unit: string;
+  owner: string;
+  trainingType: ModuleTrainingType;
+  location?: string;
+  note?: string;
+  orderIndex: number;
+}
+
+export interface CurriculumTemplate {
+  id: string;
+  code: string;
+  category: TrainingCategory;
+  title: string;
+  description: string;
+  targetAudience: string;
+  department: string;
+  responsiblePerson: string;
+  location: string;
+  passingScore: number;
+  modules: CurriculumTemplateModule[];
+}
 
 export type ModuleTrainingType = 'Offline' | 'Online' | 'Hybrid' | 'E-learning' | 'OJT';
 

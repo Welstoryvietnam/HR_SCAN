@@ -75,7 +75,7 @@ export const ModulesView: React.FC = () => {
       orderIndex: mod.orderIndex,
       durationHours: mod.durationHours,
       trainerId: mod.trainerId || '',
-      objective: mod.objective,
+      objective: mod.objective || '',
       status: mod.status
     });
     setEditingModule(mod);
@@ -143,7 +143,7 @@ export const ModulesView: React.FC = () => {
     const matchesSearch =
       m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       m.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      m.objective.toLowerCase().includes(searchTerm.toLowerCase());
+      (m.objective || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesProgram && matchesStatus && matchesSearch;
   });
 
@@ -300,9 +300,17 @@ export const ModulesView: React.FC = () => {
                     </td>
 
                     {/* Duration */}
-                    <td className="py-3 px-4">
-                      <span className="font-bold text-slate-800">{mod.durationHours}</span>
-                      <span className="text-slate-500 ml-1">giờ</span>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {mod.durationHours > 0 ? (
+                        <>
+                          <span className="font-bold text-slate-800">{mod.durationHours}</span>
+                          <span className="text-slate-500 ml-1">giờ</span>
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold">
+                          {mod.trainingType === 'OJT' ? 'OJT tại địa điểm' : 'Linh hoạt'}
+                        </span>
+                      )}
                     </td>
 
                     {/* Sessions */}
