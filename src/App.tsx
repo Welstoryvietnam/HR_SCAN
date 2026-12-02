@@ -66,7 +66,13 @@ export default function App() {
     Boolean(getStoredSessionUser()?.sessionToken)
   );
 
-  const [activeTab, setActiveTab] = useState<AppTab>('health');
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    if (currentUser?.role !== 'admin') {
+      if (currentUser?.hrmRole === 'nhan_vien_dao_tao') return 'training';
+      if (currentUser?.hrmRole === 'nhan_vien_cham_cong') return 'records';
+    }
+    return 'health';
+  });
   const [healthSubTab, setHealthSubTab] = useState<HealthSubTab>(() => {
     const isMed = currentUser?.role !== 'admin' && currentUser?.hrmRole === 'nhan_vien_y_te';
     return isMed ? 'tuyen_dung_theo_doi' : 'tuyen_dung_dang_ky';
@@ -478,8 +484,10 @@ export default function App() {
     const unifiedUser = saveStoredSessionUser(user);
     setCurrentUser(unifiedUser);
     setIsAuthenticated(true);
-    setActiveTab('health');
     const isMedical = unifiedUser.role !== 'admin' && unifiedUser.hrmRole === 'nhan_vien_y_te';
+    const isTraining = unifiedUser.role !== 'admin' && unifiedUser.hrmRole === 'nhan_vien_dao_tao';
+    const isTimekeeping = unifiedUser.role !== 'admin' && unifiedUser.hrmRole === 'nhan_vien_cham_cong';
+    setActiveTab(isTraining ? 'training' : isTimekeeping ? 'records' : 'health');
     setHealthSubTab(isMedical ? 'tuyen_dung_theo_doi' : 'tuyen_dung_dang_ky');
     showNotification(
       'success',
@@ -488,7 +496,11 @@ export default function App() {
           ? 'Quản trị viên'
           : unifiedUser.hrmRole === 'nhan_vien_y_te'
           ? 'Nhân viên y tế'
-          : 'Nhân viên tuyển dụng'
+          : unifiedUser.hrmRole === 'nhan_vien_dao_tao'
+          ? 'Nhân viên đào tạo'
+          : unifiedUser.hrmRole === 'nhan_vien_cham_cong'
+          ? 'Nhân viên chấm công'
+          : unifiedUser.displayName || 'Nhân viên tuyển dụng'
       })`
     );
   };
@@ -562,19 +574,77 @@ export default function App() {
     };
   }, [isAuthenticated, currentUser?.sessionToken]);
 
-  // Bảo vệ tab theo phân quyền: Nhân viên tuyển dụng được truy cập upload/records/health; Nhân viên y tế được truy cập health
+  // Bảo vệ tab theo phân quyền
   useEffect(() => {
     if (currentUser && currentUser.role !== 'admin') {
       const isMedical = currentUser.hrmRole === 'nhan_vien_y_te';
+      const isTraining = currentUser.hrmRole === 'nhan_vien_dao_tao';
+      const isTimekeeping = currentUser.hrmRole === 'nhan_vien_cham_cong';
       if (isMedical) {
         if (activeTab !== 'health') {
           setActiveTab('health');
+        }
+      } else if (isTraining) {
+        if (activeTab !== 'training' && activeTab !== 'labor_law' && activeTab !== 'sop') {
+          setActiveTab('training');
+        }
+      } else if (isTimekeeping) {
+        if (
+          activeTab !== 'records' &&
+          activeTab !== 'exit_interview' &&
+          activeTab !== 'labor_law' &&
+          activeTab !== 'sop'
+        ) {
+          setActiveTab('records');
         }
       } else if (activeTab === 'users' || activeTab === 'organization' || activeTab === 'salary') {
         setActiveTab('upload');
       }
     }
   }, [activeTab, currentUser]);
+
+  const syncEligiblePoliciesToBenefits = async (
+    employees: Array<Partial<BatchEmployeeDraft> & EmployeeIntakeInfo>
+  ): Promise<string | null> => {
+    const eligible = employees.filter(
+      (e) =>
+        e.chinhSachTuyenDung &&
+        (e.chinhSachTuyenDung.thuongGioiThieu ||
+          e.chinhSachTuyenDung.nguoiCuQuayLai ||
+          e.chinhSachTuyenDung.hoTroNhaTro)
+    );
+    if (eligible.length === 0) return null;
+
+    try {
+      const res = await safeFetchJson<{
+        success: boolean;
+        referralsSynced?: number;
+        rehiresSynced?: number;
+        housingSynced?: number;
+        counts?: BenefitCounts;
+      }>('/api/benefits/sync-from-onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employees: eligible,
+          createdBy: currentUser?.name || currentUser?.email || 'HR',
+        }),
+      });
+      if (res.ok && res.data?.success) {
+        if (res.data.counts) {
+          setBenefitCounts(res.data.counts);
+        }
+        const parts: string[] = [];
+        if (res.data.referralsSynced) parts.push(`${res.data.referralsSynced} Thưởng giới thiệu`);
+        if (res.data.rehiresSynced) parts.push(`${res.data.rehiresSynced} Người cũ quay lại`);
+        if (res.data.housingSynced) parts.push(`${res.data.housingSynced} Hỗ trợ nhà trọ`);
+        return parts.length > 0 ? `Đã chuyển sang Chính sách & Phúc lợi: ${parts.join(', ')}.` : null;
+      }
+    } catch {
+      // non-blocking sync warning
+    }
+    return null;
+  };
 
   // Lưu hồ sơ vào Sheet "DanhSachNhanSu" và kích hoạt gửi email
   const handleSaveToSheet = async (formData: any): Promise<boolean> => {
@@ -613,9 +683,11 @@ export default function App() {
       clearOfflineBackup();
       setOfflineBackup(null);
 
+      const benefitMsg = await syncEligiblePoliciesToBenefits([formData]);
+
       showNotification(
         'success',
-        `Đã lưu hồ sơ của ${formData.hoVaTen || formData.hoTen || 'nhân viên'} lên hệ thống.`
+        `Đã lưu hồ sơ của ${formData.hoVaTen || formData.hoTen || 'nhân viên'} lên hệ thống.${benefitMsg ? ` ${benefitMsg}` : ''}`
       );
 
       // Cập nhật lại danh sách
@@ -664,9 +736,11 @@ export default function App() {
       clearOfflineBackup();
       setOfflineBackup(null);
 
+      const benefitMsg = await syncEligiblePoliciesToBenefits(batchList);
+
       showNotification(
         'success',
-        `Đã lưu thành công ${batchList.length} hồ sơ nhân sự lên hệ thống.`
+        `Đã lưu thành công ${batchList.length} hồ sơ nhân sự lên hệ thống.${benefitMsg ? ` ${benefitMsg}` : ''}`
       );
 
       // Cập nhật lại danh sách
@@ -1212,6 +1286,10 @@ export default function App() {
                   ? 'text-purple-700'
                   : currentUser.hrmRole === 'nhan_vien_y_te'
                   ? 'text-teal-700'
+                  : currentUser.hrmRole === 'nhan_vien_dao_tao'
+                  ? 'text-blue-700'
+                  : currentUser.hrmRole === 'nhan_vien_cham_cong'
+                  ? 'text-emerald-700'
                   : 'text-sky-700'
               }
             >
@@ -1219,7 +1297,11 @@ export default function App() {
                 ? 'QUẢN TRỊ VIÊN'
                 : currentUser.hrmRole === 'nhan_vien_y_te'
                 ? 'NHÂN VIÊN Y TẾ'
-                : 'NHÂN VIÊN TUYỂN DỤNG'}
+                : currentUser.hrmRole === 'nhan_vien_dao_tao'
+                ? 'NHÂN VIÊN ĐÀO TẠO'
+                : currentUser.hrmRole === 'nhan_vien_cham_cong'
+                ? 'NHÂN VIÊN CHẤM CÔNG'
+                : (currentUser.displayName || 'NHÂN VIÊN TUYỂN DỤNG').toUpperCase()}
             </strong>
           </span>
         </div>

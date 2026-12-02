@@ -55,20 +55,26 @@ export class AccountStore {
       }
       if(!enabled&&!allowTestFixtures&&isSyntheticTest)throw new StorageError('Tài khoản HRM-Mini chưa được kích hoạt. Vui lòng liên hệ quản trị viên.');
       let accounts=enabled?await this.accounts.list() as Account[]:fallback;
-      // Trên môi trường thực tế, tự động đồng bộ và lưu tài khoản admin (admin123) lên Cloud Firestore nếu chưa có
+      // Trên môi trường thực tế, tự động đồng bộ các tài khoản khởi tạo (admin + danh sách nhân sự mặc định) lên Cloud Firestore nếu chưa có
       if(!isSyntheticTest){
-        const fallbackAdmin=fallback.find(a=>a.username==='admin');
-        if(fallbackAdmin&&!accounts.some(a=>a.username==='admin')){
-          const hashedAdmin:Account={
-            ...fallbackAdmin,
-            contactEmail:fallbackAdmin.contactEmail||fallbackAdmin.email,
-            passwordHash:fallbackAdmin.passwordHash||hashPassword(fallbackAdmin.password||'admin123'),
-          };
-          delete hashedAdmin.password;
+        const existingUsernames=new Set(accounts.map(a=>String(a.username||'').toLowerCase()));
+        const missingSeeds=fallback.filter(a=>a.username&&!existingUsernames.has(a.username.toLowerCase()));
+        if(missingSeeds.length>0){
+          const preparedSeeds:Account[]=missingSeeds.map(seed=>{
+            const hashed:Account={
+              ...seed,
+              contactEmail:seed.contactEmail!==undefined?seed.contactEmail:seed.email,
+              passwordHash:seed.passwordHash||hashPassword(seed.password||'123456'),
+            };
+            delete hashed.password;
+            return Object.fromEntries(Object.entries(hashed).filter(([,v])=>v!==undefined)) as Account;
+          });
           if(enabled){
-            try{await this.accounts.create([hashedAdmin]);}catch{/* ignore if already exists */}
+            for(const item of preparedSeeds){
+              try{await this.accounts.create([item]);}catch{/* ignore if already exists */}
+            }
           }
-          accounts=[hashedAdmin,...accounts];
+          accounts=[...preparedSeeds,...accounts];
         }
       }
       if(enabled&&!accounts.some(a=>a.status==='active'&&a.role==='admin'))throw new StorageError('Chưa có tài khoản quản trị HRM hoạt động.');
@@ -362,7 +368,7 @@ export function createAccountRouter(accounts:()=>Account[]){
     if(accounts().some(a=>a.username===username||(contactEmail&&a.contactEmail===contactEmail)))throw new StorageError('Mã đăng nhập hoặc email đã được sử dụng.',409);
     const id='usr_'+randomUUID();
     const role=req.body.role==='admin'?'admin':'employee';
-    const validSubRoles: HrmSubRole[]=['admin','nhan_vien_tuyen_dung','nhan_vien_y_te','nhan_vien_quan_ly_ho_so','truong_nhom_cnb','truong_nhom_tuyen_dung','quan_ly_nhan_su','nhan_vien_nhan_su'];
+    const validSubRoles: HrmSubRole[]=['admin','nhan_vien_tuyen_dung','nhan_vien_y_te','nhan_vien_quan_ly_ho_so','nhan_vien_dao_tao','nhan_vien_cham_cong','truong_nhom_cnb','truong_nhom_tuyen_dung','quan_ly_nhan_su','nhan_vien_nhan_su'];
     const validTrainingRoles: TrainingAccessRole[]=['admin','training_admin','manager','trainer','trainee','management'];
     const hrmRole: HrmSubRole=role==='admin'?'admin':(validSubRoles.includes(req.body.hrmRole)?req.body.hrmRole:'nhan_vien_tuyen_dung');
     const trainingRole: TrainingAccessRole | undefined = validTrainingRoles.includes(req.body.trainingRole) ? req.body.trainingRole : undefined;
@@ -379,7 +385,7 @@ export function createAccountRouter(accounts:()=>Account[]){
       user.contactEmail=email;
     }
     if(input.password){if(typeof input.password!=='string'||input.password.length<6||input.password.length>1000)throw new StorageError('Mật khẩu phải từ 6 đến 1000 ký tự.',400);user.password=input.password;}
-    const validSubRoles: HrmSubRole[]=['admin','nhan_vien_tuyen_dung','nhan_vien_y_te','nhan_vien_quan_ly_ho_so','truong_nhom_cnb','truong_nhom_tuyen_dung','quan_ly_nhan_su','nhan_vien_nhan_su'];
+    const validSubRoles: HrmSubRole[]=['admin','nhan_vien_tuyen_dung','nhan_vien_y_te','nhan_vien_quan_ly_ho_so','nhan_vien_dao_tao','nhan_vien_cham_cong','truong_nhom_cnb','truong_nhom_tuyen_dung','quan_ly_nhan_su','nhan_vien_nhan_su'];
     const validTrainingRoles: TrainingAccessRole[]=['admin','training_admin','manager','trainer','trainee','management'];
     if(['admin','employee'].includes(input.role)&&input.role!==user.role){user.role=input.role;user.hrmRole=input.role==='admin'?'admin':'nhan_vien_tuyen_dung';}
     if(validSubRoles.includes(input.hrmRole)){user.hrmRole=input.hrmRole;if(input.hrmRole==='admin')user.role='admin';else if(user.role!=='admin'||input.role==='employee')user.role='employee';}

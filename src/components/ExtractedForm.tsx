@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef, useImperativeHandle } from 'react';
-import { DocumentExtractionResult, TieuChuanLuongItem, ThanhVienGiaDinh, ThanhVienHoGiaDinh, NhanSuRecord, BatchEmployeeDraft, KhoiNode, EmployeeIntakeInfo, IntakeFormDraft } from '../types';
+import { DocumentExtractionResult, TieuChuanLuongItem, ThanhVienGiaDinh, ThanhVienHoGiaDinh, NhanSuRecord, BatchEmployeeDraft, KhoiNode, EmployeeIntakeInfo, IntakeFormDraft, RecruitmentPolicyItem } from '../types';
 import { EmployeeSalaryGrid } from './EmployeeSalaryGrid';
+import { Step2RecruitmentPolicySection } from './Step2RecruitmentPolicySection';
+import { DEFAULT_RECRUITMENT_POLICIES } from './RecruitmentBenefitsManager';
+import { safeFetchJson } from '../utils/apiHelper';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
 import { DEFAULT_JOB_POSITIONS } from '../data/jobPositionHierarchy';
 import { findTieuChuanLuong, DEFAULT_TIEU_CHUAN_LUONG } from '../data/tieuChuanLuongData';
@@ -169,6 +172,30 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
   const [congViecDuKien, setCongViecDuKien] = useState('Đầu Bếp');
   const [chucVu, setChucVu] = useState('Bếp Trưởng');
   const [isCustomJob, setIsCustomJob] = useState(false);
+  const [recruitmentPolicies, setRecruitmentPolicies] = useState<RecruitmentPolicyItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('hr_benefits_v1_danh_muc_chinh_sach');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return DEFAULT_RECRUITMENT_POLICIES;
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    void safeFetchJson<{ success: boolean; data?: RecruitmentPolicyItem[] }>(
+      '/api/benefits/danh_muc_chinh_sach'
+    ).then((res) => {
+      if (mounted && res.ok && Array.isArray(res.data?.data) && res.data.data.length > 0) {
+        setRecruitmentPolicies(res.data.data);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [diemLamViec, setDiemLamViec] = useState('Hà Nội - FPT Tower');
   const [loaiHopDong, setLoaiHopDong] = useState('Toàn thời gian (Chính thức)');
 
@@ -297,7 +324,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
         setLuongDongBHXH((std.luongCoBan || 0) + (std.phuCapChucVu || 0));
       }
     }
-    const intakeUpdates = Object.fromEntries(Object.entries(updates).filter(([key]) => ['ngayVaoLam','diaChiTamTru','emailCaNhan','tinhTrangHoSo','thamQuyen'].includes(key)));
+    const intakeUpdates = Object.fromEntries(Object.entries(updates).filter(([key]) => ['ngayVaoLam','diaChiTamTru','emailCaNhan','tinhTrangHoSo','thamQuyen','chinhSachTuyenDung'].includes(key)));
     if (Object.keys(intakeUpdates).length) onIntakeInfoChange?.(intakeUpdates);
   };
 
@@ -835,6 +862,37 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
       setValidationError(`Email cá nhân của ${invalidEmail.hoVaTen || 'nhân viên'} chưa đúng định dạng. Vui lòng kiểm tra tại Bước 2.`);
       handleSelectStep(2);
       return;
+    }
+    const checkPolicyList = batchList.length ? batchList : [currentRecordObject];
+    for (const emp of checkPolicyList) {
+      const pol = emp.chinhSachTuyenDung;
+      if (!pol) continue;
+      if (pol.thuongGioiThieu && pol.nguoiCuQuayLai) {
+        setValidationError(`Nhân viên ${emp.hoVaTen || ''} không thể đồng thời hưởng Thưởng giới thiệu và Thưởng người cũ quay lại (Bước 2).`);
+        handleSelectStep(2);
+        return;
+      }
+      if (
+        pol.thuongGioiThieu &&
+        (!pol.referralInfo?.maNVNguoiGioiThieu?.trim() ||
+          !pol.referralInfo?.tenNguoiGioiThieu?.trim() ||
+          !pol.referralInfo?.phongNguoiGioiThieu?.trim() ||
+          !pol.referralInfo?.ngayGioiThieu)
+      ) {
+        setValidationError(`Vui lòng điền đầy đủ thông tin Người giới thiệu cho ${emp.hoVaTen || 'nhân viên'} tại Bước 2.`);
+        handleSelectStep(2);
+        return;
+      }
+      if (
+        pol.nguoiCuQuayLai &&
+        (!pol.rehireInfo?.maNVCu?.trim() ||
+          !pol.rehireInfo?.bepDaLamViec?.trim() ||
+          !pol.rehireInfo?.ngayNghiViec)
+      ) {
+        setValidationError(`Vui lòng điền đầy đủ thông tin Người cũ quay lại cho ${emp.hoVaTen || 'nhân viên'} tại Bước 2.`);
+        handleSelectStep(2);
+        return;
+      }
     }
 
     if (batchList.length > 0 && onSaveBatchToSheet) {
@@ -1495,6 +1553,23 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                           </div>
                         </div>
                       </div>
+
+                      {/* Khối 4: Nhân viên thuộc đối tượng chính sách tuyển dụng */}
+                      <Step2RecruitmentPolicySection
+                        employeeId={emp.id}
+                        employeeName={emp.hoVaTen || ''}
+                        chucVu={currentTitle}
+                        congViec={currentJob}
+                        phong={currentPhong}
+                        ban={currentBan}
+                        khoi={currentKhoi}
+                        value={emp.chinhSachTuyenDung}
+                        policies={recruitmentPolicies}
+                        organizationHierarchy={orgHierarchy}
+                        onChange={(nextPolicies) =>
+                          handleReviewChange(emp.id, { chinhSachTuyenDung: nextPolicies })
+                        }
+                      />
                     </div>
                   </div>
                 );

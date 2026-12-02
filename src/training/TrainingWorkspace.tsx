@@ -21,6 +21,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import type { NhanSuRecord, UserProfile } from '../types';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationKey } from '../i18n/translations';
 import { TrainingProvider, useTraining } from './context/TrainingContext';
 import type { NavTab } from './types';
 import { hasTabAccess, ROLE_CONFIGS } from './utils/rbac';
@@ -46,24 +48,25 @@ interface TrainingWorkspaceProps {
   hrRecords?: NhanSuRecord[];
 }
 
-const ALL_NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }>; highlight?: boolean }[] = [
-  { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'roadmap', label: 'Roadmap Năm', icon: Milestone },
-  { id: 'programs', label: 'Chương trình', icon: GraduationCap },
-  { id: 'modules', label: 'Nội dung', icon: Layers },
-  { id: 'schedule', label: 'Lịch học', icon: Calendar },
-  { id: 'trainees', label: 'Học viên', icon: Users },
-  { id: 'trainers', label: 'Giảng viên', icon: UserCheck },
-  { id: 'attendance', label: 'Điểm danh', icon: CheckSquare },
-  { id: 'results', label: 'Kết quả', icon: Award },
-  { id: 'progress', label: 'Tiến độ', icon: TrendingUp },
-  { id: 'reports', label: 'Báo cáo', icon: FileBarChart },
-  { id: 'ai_assistant', label: 'Trợ lý AI', icon: Bot, highlight: true },
-  { id: 'audit_logs', label: 'Nhật ký', icon: ShieldCheck },
-  { id: 'settings', label: 'Cài đặt', icon: Settings },
+const ALL_NAV_ITEMS: { id: NavTab; labelKey: TranslationKey; icon: React.ComponentType<{ className?: string }>; highlight?: boolean }[] = [
+  { id: 'dashboard', labelKey: 'training.tab.dashboard', icon: LayoutDashboard },
+  { id: 'roadmap', labelKey: 'training.tab.roadmap', icon: Milestone },
+  { id: 'programs', labelKey: 'training.tab.programs', icon: GraduationCap },
+  { id: 'modules', labelKey: 'training.tab.modules', icon: Layers },
+  { id: 'schedule', labelKey: 'training.tab.schedule', icon: Calendar },
+  { id: 'trainees', labelKey: 'training.tab.trainees', icon: Users },
+  { id: 'trainers', labelKey: 'training.tab.trainers', icon: UserCheck },
+  { id: 'attendance', labelKey: 'training.tab.attendance', icon: CheckSquare },
+  { id: 'results', labelKey: 'training.tab.results', icon: Award },
+  { id: 'progress', labelKey: 'training.tab.progress', icon: TrendingUp },
+  { id: 'reports', labelKey: 'training.tab.reports', icon: FileBarChart },
+  { id: 'ai_assistant', labelKey: 'training.tab.ai_assistant', icon: Bot, highlight: true },
+  { id: 'audit_logs', labelKey: 'training.tab.audit_logs', icon: ShieldCheck },
+  { id: 'settings', labelKey: 'training.tab.settings', icon: Settings },
 ];
 
 const TrainingWorkspaceInner: React.FC<{ hrRecords?: NhanSuRecord[] }> = ({ hrRecords = [] }) => {
+  const { t } = useLanguage();
   const {
     currentUser,
     roleConfigs,
@@ -146,7 +149,7 @@ const TrainingWorkspaceInner: React.FC<{ hrRecords?: NhanSuRecord[] }> = ({ hrRe
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </button>
             );
           })}

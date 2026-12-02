@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   UploadCloud,
   FileSpreadsheet,
@@ -79,9 +80,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   sidebarCollapsed,
   onToggleSidebar,
 }) => {
+  const { t } = useLanguage();
   const isAdmin = currentUser.role === 'admin';
   const isMedicalStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_y_te';
-  const isRecruiter = !isAdmin && !isMedicalStaff;
+  const isTrainingStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_dao_tao';
+  const isTimekeepingStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_cham_cong';
+  const isRecruiter = !isAdmin && !isMedicalStaff && !isTrainingStaff && !isTimekeepingStaff;
   const canAccessBenefits =
     isAdmin ||
     currentUser.hrmRole === 'admin' ||
@@ -120,14 +124,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-3 border-b border-slate-100 flex items-center justify-between">
         {!sidebarCollapsed && (
           <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase px-2">
-            Menu Chức Năng
+            {t('sidebar.menuTitle')}
           </span>
         )}
         <button
           type="button"
           onClick={onToggleSidebar}
           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer mx-auto"
-          title={sidebarCollapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
+          title={sidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
         >
           {sidebarCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
         </button>
@@ -136,6 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Navigation Items */}
       <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto">
         {/* 1. Quản lý & Tiêu chuẩn KSK */}
+        {!isTrainingStaff && !isTimekeepingStaff && (
         <div>
           <button
             type="button"
@@ -145,10 +150,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'bg-[#1a73e8] text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
-            title="Quản Lý & Tiêu Chuẩn KSK"
+            title={t('sidebar.health')}
           >
             <Stethoscope className={`w-5 h-5 shrink-0 ${activeTab === 'health' ? 'text-teal-300' : 'text-teal-600'}`} />
-            {!sidebarCollapsed && <span className="truncate">Quản Lý &amp; Tiêu Chuẩn KSK</span>}
+            {!sidebarCollapsed && <span className="truncate">{t('sidebar.health')}</span>}
           </button>
 
           {/* Sub-menu items for Quản Lý & Tiêu Chuẩn KSK when expanded */}
@@ -166,7 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <UserPlus className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                    <span className="truncate">1. Đăng ký KSK tuyển dụng</span>
+                    <span className="truncate">{t('sidebar.health.reg')}</span>
                   </div>
                   <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 text-[10px] rounded-full font-bold shrink-0">
                     {healthCounts.regs}
@@ -185,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <CalendarCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                  <span className="truncate">2. Theo dõi KSK tuyển dụng</span>
+                  <span className="truncate">{t('sidebar.health.track')}</span>
                 </button>
               )}
 
@@ -200,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">3. Tiếp nhận sau KSK</span>
+                  <span className="truncate">{t('sidebar.health.result')}</span>
                 </div>
                 <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-bold shrink-0">
                   {healthCounts.completedRegs ?? 0}
@@ -217,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }`}
               >
                 <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span className="truncate">4. Tiêu chuẩn KSK tuyển dụng</span>
+                <span className="truncate">{t('sidebar.health.recruitStd')}</span>
               </button>
 
               {(isAdmin || isMedicalStaff) && (
@@ -233,7 +238,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Stethoscope className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span className="truncate">5. Tiêu chuẩn KSK định kỳ</span>
+                      <span className="truncate">{t('sidebar.health.periodicStd')}</span>
                     </div>
                     <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-bold shrink-0">
                       {healthCounts.standards}
@@ -251,7 +256,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Hospital className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      <span className="truncate">6. Nhà cung cấp KSK</span>
+                      <span className="truncate">{t('sidebar.health.providers')}</span>
                     </div>
                     <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] rounded-full font-bold shrink-0">
                       {healthCounts.providers}
@@ -268,16 +273,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }`}
                   >
                     <BarChart3 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span className="truncate">7. Dashboard KSK tuyển dụng</span>
+                    <span className="truncate">{t('sidebar.health.dashboard')}</span>
                   </button>
                 </>
               )}
             </div>
           )}
         </div>
+        )}
 
-        {/* 2. Đăng Ký Nhân Viên Mới */}
-        {!isMedicalStaff && (
+        {/* 2. Đăng Ký Nhân Viên Mới / Hồ Sơ Nhân Sự */}
+        {isTimekeepingStaff && (
+          <div>
+            <button
+              type="button"
+              onClick={() => onTabChange('records')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                activeTab === 'records'
+                  ? 'bg-[#1a73e8] text-white shadow-sm'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
+              title={t('sidebar.onboarding.recordsAdmin')}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <FileSpreadsheet className={`w-5 h-5 shrink-0 ${activeTab === 'records' ? 'text-white' : 'text-emerald-600'}`} />
+                {!sidebarCollapsed && <span className="truncate">{t('sidebar.onboarding.recordsAdmin')}</span>}
+              </div>
+              {!sidebarCollapsed && (
+                <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'records' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`}>
+                  {recordsCount}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+        {!isMedicalStaff && !isTrainingStaff && !isTimekeepingStaff && (
           <div>
             <button
               type="button"
@@ -287,10 +317,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ? 'bg-[#1a73e8] text-white shadow-sm'
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
-              title="Đăng Ký Nhân Viên Mới"
+              title={t('sidebar.onboarding')}
             >
               <UploadCloud className={`w-5 h-5 shrink-0 ${isUploadGroup ? 'text-white' : 'text-blue-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">Đăng Ký Nhân Viên Mới</span>}
+              {!sidebarCollapsed && <span className="truncate">{t('sidebar.onboarding')}</span>}
             </button>
 
             {/* Sub-menu items for Upload group when expanded */}
@@ -306,7 +336,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <UploadCloud className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">{isAdmin ? 'Đăng ký nhân viên mới' : 'Nhập & Điền Hồ Sơ'}</span>
+                  <span className="truncate">{isAdmin ? t('sidebar.onboarding.uploadAdmin') : t('sidebar.onboarding.uploadUser')}</span>
                 </button>
 
                 <button
@@ -320,7 +350,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span className="truncate">{isAdmin ? 'Hồ sơ đã lưu' : 'Hồ Sơ Của Bạn'}</span>
+                    <span className="truncate">{isAdmin ? t('sidebar.onboarding.recordsAdmin') : t('sidebar.onboarding.recordsUser')}</span>
                   </div>
                   <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-bold shrink-0">
                     {recordsCount}
@@ -337,7 +367,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="truncate">Tiêu chuẩn lương</span>
+                  <span className="truncate">{t('sidebar.onboarding.salary')}</span>
                 </button>
               </div>
             )}
@@ -355,10 +385,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ? 'bg-[#1a73e8] text-white shadow-sm'
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
-              title="Chính sách & Phúc lợi tuyển dụng"
+              title={t('sidebar.benefits')}
             >
               <Gift className={`w-5 h-5 shrink-0 ${activeTab === 'benefits' ? 'text-amber-300' : 'text-amber-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">Chính sách &amp; Phúc lợi TD</span>}
+              {!sidebarCollapsed && <span className="truncate">{t('sidebar.benefits')}</span>}
             </button>
 
             {!sidebarCollapsed && activeTab === 'benefits' && (
@@ -374,7 +404,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <BookOpen className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span className="truncate">1. Danh mục chính sách</span>
+                    <span className="truncate">{t('sidebar.benefits.catalog')}</span>
                   </div>
                   <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] rounded-full font-bold shrink-0">
                     {benefitCounts.danh_muc_chinh_sach ?? 0}
@@ -392,7 +422,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span className="truncate">2. Thưởng giới thiệu</span>
+                    <span className="truncate">{t('sidebar.benefits.referral')}</span>
                   </div>
                   <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[10px] rounded-full font-bold shrink-0">
                     {benefitCounts.thuong_gioi_thieu}
@@ -410,7 +440,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <RotateCcw className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span className="truncate">3. Người cũ quay lại</span>
+                    <span className="truncate">{t('sidebar.benefits.rehire')}</span>
                   </div>
                   <span className="px-1.5 py-0.2 bg-indigo-100 text-indigo-800 text-[10px] rounded-full font-bold shrink-0">
                     {benefitCounts.nguoi_cu_quay_lai}
@@ -428,7 +458,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Home className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                    <span className="truncate">4. Hỗ trợ nhà trọ</span>
+                    <span className="truncate">{t('sidebar.benefits.housing')}</span>
                   </div>
                   <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 text-[10px] rounded-full font-bold shrink-0">
                     {benefitCounts.ho_tro_nha_tro}
@@ -449,10 +479,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'bg-[#1a73e8] text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
-            title="Tra cứu, đăng ký SOP nhân sự"
+            title={t('sidebar.sop')}
           >
             <ClipboardList className={`w-5 h-5 shrink-0 ${activeTab === 'sop' ? 'text-teal-300' : 'text-indigo-600'}`} />
-            {!sidebarCollapsed && <span className="truncate">Tra cứu &amp; Đăng ký SOP</span>}
+            {!sidebarCollapsed && <span className="truncate">{t('sidebar.sop')}</span>}
           </button>
 
           {!sidebarCollapsed && activeTab === 'sop' && (
@@ -468,7 +498,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <BookOpen className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">1. Tra cứu SOP nhân sự</span>
+                  <span className="truncate">{t('sidebar.sop.lookup')}</span>
                 </div>
                 <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] rounded-full font-bold shrink-0">
                   {sopCounts.sop_list}
@@ -486,7 +516,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <FilePlus2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="truncate">2. Đăng ký / Đề xuất SOP</span>
+                  <span className="truncate">{t('sidebar.sop.register')}</span>
                 </div>
                 <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[10px] rounded-full font-bold shrink-0">
                   {sopCounts.sop_registrations}
@@ -506,10 +536,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'bg-[#1a73e8] text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
-            title="Tra cứu luật lao động, nội quy lao động"
+            title={t('sidebar.laborLaw')}
           >
             <Scale className={`w-5 h-5 shrink-0 ${activeTab === 'labor_law' ? 'text-amber-300' : 'text-emerald-600'}`} />
-            {!sidebarCollapsed && <span className="truncate">Luật LĐ &amp; Nội quy LĐ</span>}
+            {!sidebarCollapsed && <span className="truncate">{t('sidebar.laborLaw')}</span>}
           </button>
 
           {!sidebarCollapsed && activeTab === 'labor_law' && (
@@ -525,7 +555,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Scale className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">1. Tra cứu Luật lao động</span>
+                  <span className="truncate">{t('sidebar.laborLaw.law')}</span>
                 </div>
                 <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] rounded-full font-bold shrink-0">
                   {laborLawCounts.luat_lao_dong}
@@ -543,7 +573,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">2. Nội quy lao động</span>
+                  <span className="truncate">{t('sidebar.laborLaw.rules')}</span>
                 </div>
                 <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-bold shrink-0">
                   {laborLawCounts.noi_quy_lao_dong}
@@ -554,6 +584,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* 6. Phân loại Phỏng vấn Nghỉ việc & Dashboard Báo cáo */}
+        {!isTrainingStaff && (
         <div>
           <button
             type="button"
@@ -563,21 +594,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'bg-[#1a73e8] text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
-            title="Phân loại Phỏng vấn Nghỉ việc & Dashboard Báo cáo"
+            title={t('sidebar.exitInterview')}
           >
             <div className="flex items-center gap-3 min-w-0">
               <UserMinus className={`w-5 h-5 shrink-0 ${activeTab === 'exit_interview' ? 'text-amber-300' : 'text-rose-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">Phỏng Vấn Nghỉ Việc</span>}
+              {!sidebarCollapsed && <span className="truncate">{t('sidebar.exitInterview')}</span>}
             </div>
             {!sidebarCollapsed && (
               <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'exit_interview' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
-                3 cấp
+                {t('sidebar.exitInterview.badge')}
               </span>
             )}
           </button>
         </div>
+        )}
 
         {/* 7. Trợ lý Quản lý Đào tạo (L&D) — Dùng chung User HR_SCAN */}
+        {!isTimekeepingStaff && (
         <div>
           <button
             type="button"
@@ -587,19 +620,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'bg-[#1a73e8] text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
-            title="Trợ lý Quản lý Đào tạo Doanh nghiệp (L&D)"
+            title={t('sidebar.training')}
           >
             <div className="flex items-center gap-3 min-w-0">
               <GraduationCap className={`w-5 h-5 shrink-0 ${activeTab === 'training' ? 'text-amber-300' : 'text-blue-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">Quản Lý Đào Tạo</span>}
+              {!sidebarCollapsed && <span className="truncate">{t('sidebar.training')}</span>}
             </div>
             {!sidebarCollapsed && (
               <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'training' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
-                L&amp;D
+                {t('sidebar.training.badge')}
               </span>
             )}
           </button>
         </div>
+        )}
 
         {/* Admin Tabs */}
         {isAdmin && (
@@ -612,15 +646,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ? 'bg-blue-50 text-blue-700 font-bold shadow-2xs'
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
-              title="Cài đặt tiêu chuẩn chung"
+              title={t('sidebar.organization')}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Building2 className="w-5 h-5 text-purple-600 shrink-0" />
-                {!sidebarCollapsed && <span className="truncate">Cài đặt tiêu chuẩn chung</span>}
+                {!sidebarCollapsed && <span className="truncate">{t('sidebar.organization')}</span>}
               </div>
               {!sidebarCollapsed && (
                 <span className="text-[10px] bg-purple-100 text-purple-700 font-bold px-1.5 py-0.2 rounded shrink-0">
-                  Admin
+                  {t('role.admin')}
                 </span>
               )}
             </button>
@@ -633,15 +667,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ? 'bg-blue-50 text-blue-700 font-bold shadow-2xs'
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
-              title="Quản Lý Tài Khoản"
+              title={t('sidebar.users')}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <UserCog className="w-5 h-5 text-rose-600 shrink-0" />
-                {!sidebarCollapsed && <span className="truncate">Quản Lý Tài Khoản</span>}
+                {!sidebarCollapsed && <span className="truncate">{t('sidebar.users')}</span>}
               </div>
               {!sidebarCollapsed && (
                 <span className="text-[10px] bg-purple-100 text-purple-700 font-bold px-1.5 py-0.2 rounded shrink-0">
-                  Admin
+                  {t('role.admin')}
                 </span>
               )}
             </button>

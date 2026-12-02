@@ -40,6 +40,8 @@ export type RoleMatrixKey =
   | 'nhan_vien_tuyen_dung'
   | 'nhan_vien_y_te'
   | 'nhan_vien_quan_ly_ho_so'
+  | 'nhan_vien_dao_tao'
+  | 'nhan_vien_cham_cong'
   | 'truong_nhom_cnb'
   | 'truong_nhom_tuyen_dung'
   | 'admin';
@@ -119,9 +121,33 @@ export const ROLE_DEFINITIONS: RoleColumnDefinition[] = [
     activeTabCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm',
   },
   {
-    key: 'admin',
+    key: 'nhan_vien_dao_tao',
     index: 6,
-    label: '6. Admin (Full quyền)',
+    label: '6. Nhân viên đào tạo',
+    shortLabel: 'Đào tạo (L&D)',
+    description: 'Full quyền module Đào tạo (L&D); xem Luật LĐ, Nội quy LĐ; tra cứu & đăng ký SOP',
+    accent: 'indigo',
+    headerBg: 'bg-blue-50/70',
+    cellBg: 'bg-blue-50/15',
+    badgeCls: 'bg-blue-100 text-blue-800 border-blue-200',
+    activeTabCls: 'bg-blue-600 text-white border-blue-600 shadow-sm',
+  },
+  {
+    key: 'nhan_vien_cham_cong',
+    index: 7,
+    label: '7. Nhân viên chấm công',
+    shortLabel: 'Chấm công',
+    description: 'Xem & chỉnh sửa Hồ sơ nhân sự (không xóa); Phỏng vấn nghỉ việc; Luật LĐ/Nội quy; Tra cứu & Đăng ký SOP',
+    accent: 'emerald',
+    headerBg: 'bg-emerald-50/70',
+    cellBg: 'bg-emerald-50/15',
+    badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    activeTabCls: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+  },
+  {
+    key: 'admin',
+    index: 8,
+    label: '8. Admin (Full quyền)',
     shortLabel: 'Admin',
     description: 'Toàn quyền quản trị hệ thống, cấu hình & cấp phát tài khoản',
     accent: 'purple',
@@ -274,6 +300,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: true, edit: true, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: true },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -282,6 +310,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: true, edit: true, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: false, edit: true, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: true },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -290,6 +320,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: true, edit: true, delete: true },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -298,6 +330,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     nhan_vien_y_te: { view: true, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: false, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: true },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -306,6 +340,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: true, create: true, edit: true, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: false, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: true },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -314,6 +350,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     nhan_vien_y_te: { view: true, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: true, edit: true, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: false, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: true },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -322,6 +360,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: true, create: true, edit: true, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: false, edit: true, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -330,6 +370,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: true, create: true, edit: true, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -338,6 +380,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: true, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: true, edit: true, delete: true },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: true, create: false, edit: true, delete: false },
     truong_nhom_cnb: { view: true, create: false, edit: true, delete: false },
     truong_nhom_tuyen_dung: { view: true, create: true, edit: true, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -346,6 +390,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: false, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: true, edit: true, delete: true },
     truong_nhom_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -354,6 +400,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: false, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: true, edit: true, delete: true },
     truong_nhom_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -362,6 +410,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: true, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: true, create: true, edit: true, delete: true },
     truong_nhom_tuyen_dung: { view: true, create: false, edit: false, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -370,6 +420,8 @@ export const DEFAULT_ROLE_MATRIX: RolePermissionMatrix = {
     nhan_vien_tuyen_dung: { view: false, create: false, edit: false, delete: false },
     nhan_vien_y_te: { view: false, create: false, edit: false, delete: false },
     nhan_vien_quan_ly_ho_so: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_dao_tao: { view: false, create: false, edit: false, delete: false },
+    nhan_vien_cham_cong: { view: false, create: false, edit: false, delete: false },
     truong_nhom_cnb: { view: false, create: false, edit: false, delete: false },
     truong_nhom_tuyen_dung: { view: false, create: false, edit: false, delete: false },
     admin: { view: true, create: true, edit: true, delete: true },
@@ -406,6 +458,8 @@ function normalizeLoadedRoleMatrix(raw?: Record<string, any>): RolePermissionMat
       nhan_vien_tuyen_dung: normalizeCrudPerm(rawRow.nhan_vien_tuyen_dung, defRow.nhan_vien_tuyen_dung),
       nhan_vien_y_te: normalizeCrudPerm(rawRow.nhan_vien_y_te, defRow.nhan_vien_y_te),
       nhan_vien_quan_ly_ho_so: normalizeCrudPerm(rawRow.nhan_vien_quan_ly_ho_so, defRow.nhan_vien_quan_ly_ho_so),
+      nhan_vien_dao_tao: normalizeCrudPerm(rawRow.nhan_vien_dao_tao, defRow.nhan_vien_dao_tao),
+      nhan_vien_cham_cong: normalizeCrudPerm(rawRow.nhan_vien_cham_cong, defRow.nhan_vien_cham_cong),
       truong_nhom_cnb: normalizeCrudPerm(rawRow.truong_nhom_cnb, defRow.truong_nhom_cnb),
       truong_nhom_tuyen_dung: normalizeCrudPerm(rawRow.truong_nhom_tuyen_dung, defRow.truong_nhom_tuyen_dung),
       admin: normalizeCrudPerm(rawRow.admin, defRow.admin),
@@ -713,6 +767,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
   const resolveAccountRoleKey = (acc: SystemUserAccount): RoleMatrixKey => {
     if (acc.role === 'admin' || acc.hrmRole === 'admin') return 'admin';
     if (acc.hrmRole === 'nhan_vien_y_te') return 'nhan_vien_y_te';
+    if (acc.hrmRole === 'nhan_vien_dao_tao') return 'nhan_vien_dao_tao';
+    if (acc.hrmRole === 'nhan_vien_cham_cong') return 'nhan_vien_cham_cong';
     if (acc.hrmRole === 'nhan_vien_quan_ly_ho_so' || acc.hrmRole === 'nhan_vien_nhan_su') {
       return 'nhan_vien_quan_ly_ho_so';
     }
@@ -1209,6 +1265,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
       nhan_vien_tuyen_dung: [],
       nhan_vien_y_te: [],
       nhan_vien_quan_ly_ho_so: [],
+      nhan_vien_dao_tao: [],
+      nhan_vien_cham_cong: [],
       truong_nhom_cnb: [],
       truong_nhom_tuyen_dung: [],
       admin: [],
@@ -2560,8 +2618,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                   <option value="truong_nhom_tuyen_dung">
                     5. Trưởng nhóm tuyển dụng (Giám sát toàn bộ Tuyển dụng &amp; KSK)
                   </option>
+                  <option value="nhan_vien_dao_tao">
+                    6. Nhân viên đào tạo (Full quyền Đào tạo L&amp;D, Xem Luật LĐ/Nội quy &amp; Tra cứu/Đăng ký SOP)
+                  </option>
+                  <option value="nhan_vien_cham_cong">
+                    7. Nhân viên chấm công (Xem/Sửa Hồ sơ không xóa, Phỏng vấn nghỉ việc, Luật LĐ &amp; SOP)
+                  </option>
                   <option value="admin">
-                    6. Admin (Full quyền toàn hệ thống)
+                    8. Admin (Full quyền toàn hệ thống)
                   </option>
                 </select>
               </div>
@@ -2707,7 +2771,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                     <option value="nhan_vien_quan_ly_ho_so">3. Nhân viên quản lý hồ sơ</option>
                     <option value="truong_nhom_cnb">4. Trưởng nhóm C&amp;B</option>
                     <option value="truong_nhom_tuyen_dung">5. Trưởng nhóm tuyển dụng</option>
-                    <option value="admin">6. Admin (Full quyền)</option>
+                    <option value="nhan_vien_dao_tao">6. Nhân viên đào tạo</option>
+                    <option value="nhan_vien_cham_cong">7. Nhân viên chấm công</option>
+                    <option value="admin">8. Admin (Full quyền)</option>
                   </select>
                 </div>
 

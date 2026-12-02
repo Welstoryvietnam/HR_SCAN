@@ -1,5 +1,7 @@
 import express from "express";
 import {accountStore,permissionStore,healthNotificationStore,verifyPassword,createAccountRouter,type Account} from './backend/accountStore.js';
+import { STAFF_SEED_ACCOUNTS } from './backend/staffSeedAccounts.js';
+import { syncOnboardingEmployeesToBenefits } from './backend/benefitsSync.js';
 import { createHrmRouter } from './backend/hrm.js';
 import path from "path";
 import fs from "fs";
@@ -148,20 +150,6 @@ let userAccounts: SystemAccount[] = [
     createdAt: "2026-11-20T08:00:00.000Z",
   },
   {
-    id: "usr_2302016468",
-    username: "2302016468",
-    employeeCode: "2302016468",
-    password: "123456",
-    email: "2302016468@welstory.com",
-    contactEmail: "2302016468@welstory.com",
-    fullName: "Nguyễn Thị Hằng",
-    phone: "",
-    role: "employee",
-    hrmRole: "truong_nhom_cnb",
-    status: "active",
-    createdAt: "2026-11-20T08:00:00.000Z",
-  },
-  {
     id: "usr_1906042875",
     username: "1906042875",
     employeeCode: "1906042875",
@@ -189,6 +177,7 @@ let userAccounts: SystemAccount[] = [
     status: "active",
     createdAt: "2026-11-20T08:00:00.000Z",
   },
+  ...(STAFF_SEED_ACCOUNTS as SystemAccount[]),
   ...(process.env.NODE_ENV === "test"
     ? ([
         {
@@ -1468,9 +1457,12 @@ app.get("/api/auth/me", requirePersonnelSession, async (req, res) => {
     if (adminFlag) return "Quản trị viên (Toàn quyền)";
     switch (hrmRole) {
       case "nhan_vien_y_te": return "Nhân viên y tế";
+      case "nhan_vien_dao_tao": return "Nhân viên đào tạo";
+      case "nhan_vien_cham_cong": return "Nhân viên chấm công";
       case "truong_nhom_cnb": return "Trưởng nhóm C&B";
       case "truong_nhom_tuyen_dung": return "Trưởng nhóm tuyển dụng";
       case "nhan_vien_quan_ly_ho_so": return "Nhân viên quản lý hồ sơ";
+      case "nhan_vien_nhan_su": return "Nhân viên nhân sự";
       case "nhan_vien_tuyen_dung": return "Nhân viên tuyển dụng";
       default: return "Nhân viên tuyển dụng";
     }
@@ -1547,6 +1539,8 @@ app.post("/api/auth/login", async (req, res) => {
       if (adminFlag) return "Quản trị viên (Toàn quyền)";
       switch (hrmRole) {
         case "nhan_vien_y_te": return "Nhân viên y tế";
+        case "nhan_vien_dao_tao": return "Nhân viên đào tạo";
+        case "nhan_vien_cham_cong": return "Nhân viên chấm công";
         case "truong_nhom_cnb": return "Trưởng nhóm C&B";
         case "truong_nhom_tuyen_dung": return "Trưởng nhóm tuyển dụng";
         case "nhan_vien_quan_ly_ho_so": return "Nhân viên quản lý hồ sơ";
@@ -1799,6 +1793,8 @@ app.post("/api/admin/users", (req, res) => {
       "nhan_vien_tuyen_dung",
       "nhan_vien_y_te",
       "nhan_vien_quan_ly_ho_so",
+      "nhan_vien_dao_tao",
+      "nhan_vien_cham_cong",
       "truong_nhom_cnb",
       "truong_nhom_tuyen_dung",
       "quan_ly_nhan_su",
@@ -2958,6 +2954,32 @@ app.get("/api/benefits/all", (_req, res) => {
   res.json({
     success: true,
     data: recruitmentBenefitsStore,
+    counts: {
+      danh_muc_chinh_sach: recruitmentBenefitsStore.danh_muc_chinh_sach.length,
+      thuong_gioi_thieu: recruitmentBenefitsStore.thuong_gioi_thieu.length,
+      nguoi_cu_quay_lai: recruitmentBenefitsStore.nguoi_cu_quay_lai.length,
+      ho_tro_nha_tro: recruitmentBenefitsStore.ho_tro_nha_tro.length,
+    },
+  });
+});
+
+app.post("/api/benefits/sync-from-onboarding", (req, res) => {
+  const { employees, createdBy } = req.body || {};
+  if (!Array.isArray(employees)) {
+    return res.status(400).json({ success: false, error: "Danh sách nhân sự không hợp lệ." });
+  }
+  const result = syncOnboardingEmployeesToBenefits(
+    recruitmentBenefitsStore as any,
+    employees,
+    String(createdBy || "HR")
+  );
+  if (result.errors.length > 0 && result.referralsSynced + result.rehiresSynced + result.housingSynced === 0) {
+    return res.status(400).json({ success: false, error: result.errors.join(" ") });
+  }
+  saveRecruitmentBenefitsToDisk(recruitmentBenefitsStore);
+  return res.json({
+    success: true,
+    ...result,
     counts: {
       danh_muc_chinh_sach: recruitmentBenefitsStore.danh_muc_chinh_sach.length,
       thuong_gioi_thieu: recruitmentBenefitsStore.thuong_gioi_thieu.length,

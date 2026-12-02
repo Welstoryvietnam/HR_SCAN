@@ -37,6 +37,7 @@ import {
   HousingSupportRecord,
 } from '../types';
 import { safeFetchJson } from '../utils/apiHelper';
+import { matchBestEffectivePolicy } from '../utils/recruitmentPolicyMatcher';
 
 export interface BenefitCounts {
   danh_muc_chinh_sach: number;
@@ -481,6 +482,29 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
   }, [activeSubTab]);
 
   // Organization hierarchy helpers
+  const linkedCountByPolicyId = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of referrals) {
+      if (r.chinhSachId) counts[r.chinhSachId] = (counts[r.chinhSachId] || 0) + 1;
+    }
+    for (const r of rehires) {
+      if (r.chinhSachId) counts[r.chinhSachId] = (counts[r.chinhSachId] || 0) + 1;
+    }
+    for (const r of housingList) {
+      if (r.chinhSachId) counts[r.chinhSachId] = (counts[r.chinhSachId] || 0) + 1;
+    }
+    return counts;
+  }, [referrals, rehires, housingList]);
+
+  const referrerCountMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const r of referrals) {
+      const key = (r.maNVNguoiGioiThieu || '').trim().toLowerCase();
+      if (key) map[key] = (map[key] || 0) + 1;
+    }
+    return map;
+  }, [referrals]);
+
   const availableKhois = useMemo(
     () => organizationHierarchy.map((k) => k.name),
     [organizationHierarchy]
@@ -801,20 +825,90 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         );
         return;
       }
+      const cleanCccd = (referralForm.soCCCD || '').trim().toLowerCase();
+      if (cleanCccd) {
+        const dupReferral = referrals.find(
+          (r) => r.id !== editingId && (r.soCCCD || '').trim().toLowerCase() === cleanCccd
+        );
+        if (dupReferral) {
+          showToast(
+            'error',
+            `Nhân viên mới có CCCD ${referralForm.soCCCD} đã có người giới thiệu (${dupReferral.tenNguoiGioiThieu}). Mỗi nhân viên mới chỉ có 1 người giới thiệu.`
+          );
+          return;
+        }
+        const conflictRehire = rehires.find(
+          (r) => (r.soCCCD || '').trim().toLowerCase() === cleanCccd
+        );
+        if (conflictRehire) {
+          showToast(
+            'error',
+            `Nhân viên có CCCD ${referralForm.soCCCD} đang thuộc danh sách Người cũ quay lại, không thể hưởng đồng thời Thưởng giới thiệu.`
+          );
+          return;
+        }
+      }
+      const matchedPol = matchBestEffectivePolicy(
+        policies,
+        'thuong_gioi_thieu',
+        {
+          chucVu: referralForm.chucVu,
+          congViec: referralForm.congViec,
+          phong: referralForm.phong,
+          ban: referralForm.ban,
+          khoi: referralForm.khoi,
+        },
+        (referralForm as any).chinhSachId
+      );
       payload = {
         ...referralForm,
         id: editingId || undefined,
         mucThuong: Number(referralForm.mucThuong) || 0,
+        chinhSachId: matchedPol?.id,
+        maChinhSach: matchedPol?.maChinhSach,
+        tenChinhSach: matchedPol?.tenChinhSach,
+        chinhSachHoTroSnapshot: matchedPol?.chinhSachHoTro,
+        thoiHanSnapshot: matchedPol?.thoiHan,
       };
     } else if (activeSubTab === 'nguoi_cu_quay_lai') {
       if (!rehireForm.hoVaTen.trim()) {
         showToast('error', 'Vui lòng nhập Họ và tên nhân viên quay lại.');
         return;
       }
+      const cleanCccd = (rehireForm.soCCCD || '').trim().toLowerCase();
+      if (cleanCccd) {
+        const conflictReferral = referrals.find(
+          (r) => (r.soCCCD || '').trim().toLowerCase() === cleanCccd
+        );
+        if (conflictReferral) {
+          showToast(
+            'error',
+            `Nhân viên có CCCD ${rehireForm.soCCCD} đang thuộc danh sách Thưởng giới thiệu, không thể hưởng đồng thời Thưởng người cũ quay lại.`
+          );
+          return;
+        }
+      }
+      const matchedPol = matchBestEffectivePolicy(
+        policies,
+        'nguoi_cu_quay_lai',
+        {
+          chucVu: rehireForm.chucVu,
+          congViec: rehireForm.congViec,
+          phong: rehireForm.phongMoi,
+          ban: rehireForm.ban,
+          khoi: rehireForm.khoi,
+        },
+        (rehireForm as any).chinhSachId
+      );
       payload = {
         ...rehireForm,
         id: editingId || undefined,
         mucHoTro: Number(rehireForm.mucHoTro) || 0,
+        chinhSachId: matchedPol?.id,
+        maChinhSach: matchedPol?.maChinhSach,
+        tenChinhSach: matchedPol?.tenChinhSach,
+        chinhSachHoTroSnapshot: matchedPol?.chinhSachHoTro,
+        thoiHanSnapshot: matchedPol?.thoiHan,
       };
     } else {
       if (!housingForm.hoVaTen.trim()) {
@@ -823,12 +917,29 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
       }
       const mucThang = Number(housingForm.mucHoTroThang) || 0;
       const soThang = Number(housingForm.soThangHoTro) || 1;
+      const matchedPol = matchBestEffectivePolicy(
+        policies,
+        'ho_tro_nha_tro',
+        {
+          chucVu: housingForm.chucVu,
+          congViec: housingForm.congViec,
+          phong: housingForm.phong,
+          ban: housingForm.ban,
+          khoi: housingForm.khoi,
+        },
+        (housingForm as any).chinhSachId
+      );
       payload = {
         ...housingForm,
         id: editingId || undefined,
         mucHoTroThang: mucThang,
         soThangHoTro: soThang,
         tongHoTro: mucThang * soThang,
+        chinhSachId: matchedPol?.id,
+        maChinhSach: matchedPol?.maChinhSach,
+        tenChinhSach: matchedPol?.tenChinhSach,
+        chinhSachHoTroSnapshot: matchedPol?.chinhSachHoTro,
+        thoiHanSnapshot: matchedPol?.thoiHan,
       };
     }
 
@@ -1957,6 +2068,11 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                           <option value="tam_dung">Tạm dừng</option>
                           <option value="het_hieu_luc">Hết hiệu lực</option>
                         </select>
+                        {(linkedCountByPolicyId[p.id] || 0) > 0 && (
+                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">
+                            <span>Đang gắn: {linkedCountByPolicyId[p.id]} hồ sơ</span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-2.5 text-center whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
@@ -2043,7 +2159,15 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         {idx + 1}
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-100">
-                        <div className="font-bold text-slate-900">{r.tenNguoiGioiThieu}</div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-900">{r.tenNguoiGioiThieu}</span>
+                          {r.maNVNguoiGioiThieu &&
+                            (referrerCountMap[r.maNVNguoiGioiThieu.trim().toLowerCase()] || 0) > 1 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                {referrerCountMap[r.maNVNguoiGioiThieu.trim().toLowerCase()]} NV mới
+                              </span>
+                            )}
+                        </div>
                         <div className="text-[11px] text-slate-500">
                           {r.maNVNguoiGioiThieu && (
                             <span className="font-mono text-blue-700 mr-1.5">
@@ -2079,8 +2203,16 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                             {[r.congViec, r.chucVu].filter(Boolean).join(' - ')}
                           </div>
                         )}
+                        {r.maChinhSach && (
+                          <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+                            {r.maChinhSach}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100 font-mono text-[11px]">
+                        {r.ngayGioiThieu && (
+                          <div className="text-amber-800">GT: {r.ngayGioiThieu}</div>
+                        )}
                         <div className="text-slate-800">Vào: {r.ngayVaoLam || '—'}</div>
                         <div className="text-emerald-700">ĐK: {r.ngayDuDieuKien || '—'}</div>
                       </td>
@@ -2231,6 +2363,11 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                             {[r.congViec, r.chucVu].filter(Boolean).join(' - ')}
                           </div>
                         )}
+                        {r.maChinhSach && (
+                          <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-semibold">
+                            {r.maChinhSach}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100 font-mono text-[11px] text-slate-800">
                         {r.ngayQuayLai || '—'}
@@ -2370,6 +2507,11 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         <div className="text-[11px] text-slate-500">
                           {[r.khoi, r.ban].filter(Boolean).join(' • ') || '—'}
                         </div>
+                        {r.maChinhSach && (
+                          <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">
+                            {r.maChinhSach}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-100">
                         <div className="text-[11px] text-slate-600">

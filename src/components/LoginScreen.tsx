@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { UserProfile } from '../types';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageFlagSelector } from './LanguageFlagSelector';
 import {
   authenticateUser,
   requestPasswordReset,
@@ -28,6 +30,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+  const { t } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -51,11 +54,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim()) {
-      setErrorMessage('Vui lòng nhập Mã thẻ nhân viên.');
+      setErrorMessage(t('login.errEmptyCode'));
       return;
     }
     if (!password) {
-      setErrorMessage('Vui lòng nhập Mật khẩu.');
+      setErrorMessage(t('login.errEmptyPassword'));
       return;
     }
 
@@ -70,13 +73,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         const unifiedUser = saveStoredSessionUser(res.user);
         onLoginSuccess(unifiedUser);
       } else {
-        setErrorMessage(
-          res.error ||
-          'Tên đăng nhập hoặc mật khẩu không chính xác. Vui lòng liên hệ Admin để được cấp tài khoản.'
-        );
+        setErrorMessage(res.error || t('login.errInvalidCreds'));
       }
     } catch (err) {
-      setErrorMessage((err as Error).message || 'Không thể kết nối đến máy chủ xác thực.');
+      setErrorMessage((err as Error).message || t('login.errNetwork'));
     } finally {
       setIsLoading(false);
     }
@@ -87,7 +87,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleSendResetCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotEmail.trim()) {
-      setForgotError('Vui lòng nhập email đăng ký tài khoản.');
+      setForgotError(t('forgot.errEmptyEmail'));
       return;
     }
 
@@ -106,7 +106,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         }
         setForgotStep(2);
       } else {
-        setForgotError(res.error || 'Không tìm thấy tài khoản với email này.');
+        setForgotError(res.error || t('forgot.errEmailNotFound'));
       }
     } catch (err) {
       setForgotError((err as Error).message);
@@ -119,15 +119,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleConfirmReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetCode.trim()) {
-      setForgotError('Vui lòng nhập mã xác nhận 6 số gửi trong email.');
+      setForgotError(t('forgot.errEmptyCode'));
       return;
     }
     if (newPassword.length < 6) {
-      setForgotError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      setForgotError(t('forgot.errShortPass'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setForgotError('Mật khẩu xác nhận không khớp.');
+      setForgotError(t('forgot.errMismatch'));
       return;
     }
 
@@ -138,9 +138,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       const res = await confirmPasswordReset(forgotEmail.trim(), resetCode.trim(), newPassword);
 
       if (res.success) {
-        setSuccessMessage(
-          res.message || 'Đổi mật khẩu thành công! Bạn có thể đăng nhập ngay với mật khẩu mới.'
-        );
+        setSuccessMessage(res.message || t('forgot.successReset'));
         setShowForgotModal(false);
         setPassword(newPassword);
         setForgotStep(1);
@@ -150,7 +148,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         setConfirmPassword('');
         setHintCode('');
       } else {
-        setForgotError(res.error || 'Không thể đổi mật khẩu.');
+        setForgotError(res.error || t('forgot.errResetFailed'));
       }
     } catch (err) {
       setForgotError((err as Error).message);
@@ -186,8 +184,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
         {/* Main Card */}
         <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 sm:p-8 space-y-5">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Đăng nhập tài khoản</h2>
+          {/* Language Selector with National Flags (VN / UK / KR) */}
+          <LanguageFlagSelector variant="login" />
+
+          <div className="pt-1 border-t border-slate-100">
+            <h2 className="text-lg font-bold text-slate-900">{t('login.title')}</h2>
           </div>
 
           {errorMessage && (
@@ -208,14 +209,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mã thẻ nhân viên *
+                {t('login.employeeCodeLabel')}
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
-                  placeholder="Nhập mã thẻ nhân viên..."
+                  placeholder={t('login.employeeCodePlaceholder')}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 bg-slate-50/50 font-medium"
@@ -226,7 +227,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-slate-700">
-                  Mật khẩu *
+                  {t('login.passwordLabel')}
                 </label>
                 <button
                   type="button"
@@ -238,7 +239,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   }}
                   className="text-xs text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
                 >
-                  Quên mật khẩu?
+                  {t('login.forgotPassword')}
                 </button>
               </div>
               <div className="relative">
@@ -246,7 +247,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
-                  placeholder="Nhập mật khẩu..."
+                  placeholder={t('login.passwordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 bg-slate-50/50 font-medium"
@@ -267,10 +268,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               className="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {isLoading ? (
-                <span>Đang kiểm tra tài khoản...</span>
+                <span>{t('login.submitting')}</span>
               ) : (
                 <>
-                  <span>Đăng Nhập Vào Hệ Thống</span>
+                  <span>{t('login.submit')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -278,13 +279,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </form>
 
           <p className="text-xs text-slate-500 text-center">
-            Liên hệ <a href="mailto:thang88.tran@samsung.com" className="text-blue-600 hover:underline font-medium">thang88.tran@samsung.com</a> nếu không thể đăng nhập
+            {t('login.contactPrefix')}{' '}
+            <a href="mailto:thang88.tran@samsung.com" className="text-blue-600 hover:underline font-medium">
+              thang88.tran@samsung.com
+            </a>{' '}
+            {t('login.contactSuffix')}
           </p>
         </div>
 
         {/* Footer info */}
         <div className="text-center text-[11px] text-slate-400">
-          Chỉ các tài khoản được Quản trị viên cấp phép mới có thể truy cập hệ thống
+          {t('login.footerNote')}
         </div>
       </div>
 
@@ -299,10 +304,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Đặt Lại Mật Khẩu Qua Email
+                    {t('forgot.title')}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Bước {forgotStep}/2: {forgotStep === 1 ? 'Xác thực Email' : 'Nhập mã & Mật khẩu mới'}
+                    {forgotStep === 1 ? t('forgot.step1Subtitle') : t('forgot.step2Subtitle')}
                   </p>
                 </div>
               </div>
@@ -333,18 +338,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {forgotStep === 1 && (
               <form onSubmit={handleSendResetCode} className="space-y-4">
                 <p className="text-slate-600 text-[11px] leading-relaxed">
-                  Vui lòng nhập địa chỉ Email nhân sự đã được liên kết với tài khoản của bạn. Hệ thống sẽ gửi mã xác minh 6 số để bạn đổi lại mật khẩu.
+                  {t('forgot.step1Desc')}
                 </p>
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">
-                    Email đăng ký tài khoản *
+                    {t('forgot.emailLabel')}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
-                      placeholder="nhanvien@congty.com"
+                      placeholder={t('forgot.emailPlaceholder')}
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl focus:outline-blue-600"
@@ -358,14 +363,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     onClick={() => setShowForgotModal(false)}
                     className="px-3.5 py-1.5 border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 transition"
                   >
-                    Hủy
+                    {t('forgot.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={isForgotLoading}
                     className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition disabled:opacity-50"
                   >
-                    {isForgotLoading ? 'Đang gửi mã...' : 'Gửi Mã Xác Nhận'}
+                    {isForgotLoading ? t('forgot.sending') : t('forgot.sendCode')}
                   </button>
                 </div>
               </form>
@@ -376,7 +381,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <form onSubmit={handleConfirmReset} className="space-y-3">
                 {hintCode && (
                   <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-blue-900 text-[11px]">
-                    <strong>Mã xác nhận gửi về email của bạn là:</strong>{' '}
+                    <strong>{t('forgot.hintCodeLabel')}</strong>{' '}
                     <span className="font-mono text-sm font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-300">
                       {hintCode}
                     </span>
@@ -385,13 +390,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">
-                    Mã xác nhận 6 chữ số *
+                    {t('forgot.codeLabel')}
                   </label>
                   <input
                     type="text"
                     required
                     maxLength={6}
-                    placeholder="Nhập 6 chữ số..."
+                    placeholder={t('forgot.codePlaceholder')}
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-center tracking-widest text-base font-bold focus:outline-blue-600"
@@ -400,7 +405,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">
-                    Mật khẩu mới (Tối thiểu 6 ký tự) *
+                    {t('forgot.newPassLabel')}
                   </label>
                   <input
                     type="password"
@@ -414,7 +419,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">
-                    Xác nhận lại mật khẩu mới *
+                    {t('forgot.confirmPassLabel')}
                   </label>
                   <input
                     type="password"
@@ -432,7 +437,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     onClick={() => setForgotStep(1)}
                     className="text-xs text-slate-500 hover:text-slate-800"
                   >
-                    ← Gửi lại mã khác
+                    {t('forgot.resendCode')}
                   </button>
                   <div className="flex gap-2">
                     <button
@@ -440,14 +445,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       onClick={() => setShowForgotModal(false)}
                       className="px-3.5 py-1.5 border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 transition"
                     >
-                      Hủy
+                      {t('forgot.cancel')}
                     </button>
                     <button
                       type="submit"
                       disabled={isForgotLoading}
                       className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition disabled:opacity-50"
                     >
-                      {isForgotLoading ? 'Đang đổi mật khẩu...' : 'Xác Nhận Đổi Mật Khẩu'}
+                      {isForgotLoading ? t('forgot.changing') : t('forgot.confirmChange')}
                     </button>
                   </div>
                 </div>

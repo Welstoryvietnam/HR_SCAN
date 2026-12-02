@@ -12,7 +12,7 @@ export function resolveTrainingRoleFromHrUser(hrUser: UserProfile): UserRole {
     return hrUser.trainingRole;
   }
 
-  if (hrUser.role === 'admin' || hrUser.hrmRole === 'admin') {
+  if (hrUser.role === 'admin' || hrUser.hrmRole === 'admin' || hrUser.hrmRole === 'nhan_vien_dao_tao') {
     return 'admin';
   }
 

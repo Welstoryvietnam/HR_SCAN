@@ -11,6 +11,8 @@ export type HrmSubRole =
   | 'nhan_vien_tuyen_dung'
   | 'nhan_vien_y_te'
   | 'nhan_vien_quan_ly_ho_so'
+  | 'nhan_vien_dao_tao'
+  | 'nhan_vien_cham_cong'
   | 'truong_nhom_cnb'
   | 'truong_nhom_tuyen_dung'
   | 'quan_ly_nhan_su'
@@ -111,6 +113,7 @@ export interface EmployeeIntakeInfo {
   namHoc?: string;
   xacMinhHocVan?: string;
   cmndCu?: string;
+  chinhSachTuyenDung?: EmployeeRecruitmentPolicies;
 }
 
 export interface EmployeeIdentityInfo {
@@ -232,6 +235,7 @@ export interface BatchEmployeeDraft extends EmployeeIntakeInfo, EmployeeIdentity
   cauHoiLamRo?: string[];
   kskLockedFields?: string[];
   trangThaiKSK?: string;
+  chinhSachTuyenDung?: EmployeeRecruitmentPolicies;
 }
 
 export interface EmployeeDocumentGroup {
@@ -398,12 +402,37 @@ export interface RecruitmentPolicyItem {
   capNhatLuc?: string;
 }
 
+export interface ReferralPolicyInput {
+  maNVNguoiGioiThieu: string;
+  tenNguoiGioiThieu: string;
+  phongNguoiGioiThieu: string;
+  ngayGioiThieu: string; // YYYY-MM-DD
+  chinhSachId?: string;
+}
+
+export interface RehirePolicyInput {
+  maNVCu: string;
+  bepDaLamViec: string;
+  ngayNghiViec: string; // YYYY-MM-DD
+  chinhSachId?: string;
+}
+
+export interface EmployeeRecruitmentPolicies {
+  thuongGioiThieu: boolean;
+  referralInfo?: ReferralPolicyInput;
+  nguoiCuQuayLai: boolean;
+  rehireInfo?: RehirePolicyInput;
+  hoTroNhaTro: boolean;
+  housingPolicyId?: string;
+}
+
 export interface ReferralBonusRecord {
   id: string;
   maNVNguoiGioiThieu: string;
   tenNguoiGioiThieu: string;
   phongNguoiGioiThieu: string;
   sdtNguoiGioiThieu: string;
+  ngayGioiThieu?: string;
   hoVaTenUngVien: string;
   soCCCD: string;
   soDienThoai: string;
@@ -420,6 +449,12 @@ export interface ReferralBonusRecord {
   ghiChu: string;
   nguoiTao: string;
   capNhatLuc: string;
+  chinhSachId?: string;
+  maChinhSach?: string;
+  tenChinhSach?: string;
+  chinhSachHoTroSnapshot?: string;
+  thoiHanSnapshot?: string;
+  sourceRecordId?: string;
 }
 
 export interface RehireEmployeeRecord {
@@ -443,6 +478,12 @@ export interface RehireEmployeeRecord {
   ghiChu: string;
   nguoiTao: string;
   capNhatLuc: string;
+  chinhSachId?: string;
+  maChinhSach?: string;
+  tenChinhSach?: string;
+  chinhSachHoTroSnapshot?: string;
+  thoiHanSnapshot?: string;
+  sourceRecordId?: string;
 }
 
 export interface HousingSupportRecord {
@@ -466,6 +507,12 @@ export interface HousingSupportRecord {
   tuNgay: string;
   denNgay: string;
   trangThai: BenefitApprovalStatus;
+  chinhSachId?: string;
+  maChinhSach?: string;
+  tenChinhSach?: string;
+  chinhSachHoTroSnapshot?: string;
+  thoiHanSnapshot?: string;
+  sourceRecordId?: string;
   ghiChu: string;
   nguoiTao: string;
   capNhatLuc: string;
