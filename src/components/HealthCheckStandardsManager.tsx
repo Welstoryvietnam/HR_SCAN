@@ -5,6 +5,7 @@ import {
   HEALTH_CHECK_GROUP_LABELS,
   HEALTH_PRESET_TEMPLATES,
   DEFAULT_HEALTH_CHECK_STANDARDS,
+  getRecruitmentItems,
   HEALTH_STANDARD_GAS_CODE_GS,
   createHealthItemsMap,
   lookupOrgHierarchyForRoom,
@@ -546,6 +547,34 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     } catch {}
   }, [providers]);
 
+  const persistProvidersToServer = async (items: HealthcareProviderItem[]) => {
+    try {
+      await safeFetchJson('/api/health-check/providers', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+    } catch {
+      // keep localStorage copy if offline
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    void safeFetchJson<{
+      success: boolean;
+      persisted?: boolean;
+      data?: HealthcareProviderItem[] | null;
+    }>('/api/health-check/providers').then((res) => {
+      if (mounted && res.ok && res.data?.success && res.data.persisted && Array.isArray(res.data.data)) {
+        setProviders(res.data.data);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const [providerSearchTerm, setProviderSearchTerm] = useState('');
   const [recStandardSearch, setRecStandardSearch] = useState('');
   const [recFilterKhoi, setRecFilterKhoi] = useState('ALL');
@@ -622,19 +651,23 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       ? providers.map((p) => (p.id === editingProvider.id ? newItem : p))
       : [newItem, ...providers];
     setProviders(updated);
+    void persistProvidersToServer(updated);
     setIsProviderModalOpen(false);
     showToast('success', editingProvider ? 'Đã cập nhật nhà cung cấp thành công!' : 'Đã thêm nhà cung cấp mới thành công!');
   };
 
   const handleDeleteProvider = (id: string) => {
     if (!window.confirm('Bạn chắc chắn muốn xóa nhà cung cấp này không?')) return;
-    setProviders(providers.filter((p) => p.id !== id));
+    const updated = providers.filter((p) => p.id !== id);
+    setProviders(updated);
+    void persistProvidersToServer(updated);
     showToast('success', 'Đã xóa nhà cung cấp thành công!');
   };
 
   const handleResetDefaultProviders = () => {
     if (!window.confirm('Bạn có chắc chắn muốn nạp lại danh sách 17 Nhà cung cấp KSK chuẩn theo danh mục không?')) return;
     setProviders(DEFAULT_HEALTHCARE_PROVIDERS);
+    void persistProvidersToServer(DEFAULT_HEALTHCARE_PROVIDERS);
     showToast('success', 'Đã nạp lại 17 Nhà cung cấp khám sức khỏe chuẩn!');
   };
 
@@ -1891,6 +1924,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
   // Detail Modal state & Edit mode state
   const [selectedRoom, setSelectedRoom] = useState<HealthCheckStandardItem | null>(null);
+  const [detailScope, setDetailScope] = useState<'recruitment' | 'periodic'>('periodic');
+  const [formScope, setFormScope] = useState<'recruitment' | 'periodic'>('periodic');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isDetailEditing, setIsDetailEditing] = useState(false);
   const [detailKhoi, setDetailKhoi] = useState('');
@@ -1907,8 +1942,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   );
   const [detailError, setDetailError] = useState('');
 
-  const handleOpenDetailModal = (room: HealthCheckStandardItem) => {
+  const handleOpenDetailModal = (room: HealthCheckStandardItem, explicitScope?: 'recruitment' | 'periodic') => {
+    const scope: 'recruitment' | 'periodic' =
+      explicitScope || (healthSubTab === 'tuyen_dung_tieu_chuan' ? 'recruitment' : 'periodic');
     const org = lookupOrgHierarchyForRoom(room.phong, DEFAULT_ORGANIZATION_HIERARCHY);
+    setDetailScope(scope);
     setSelectedRoom(room);
     setIsDetailEditing(false);
     setDetailKhoi(room.khoi || org.khoi || '');
@@ -1920,7 +1958,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     setDetailMucDich(room.mucDichKham);
     setDetailNhaCungCap(room.nhaCungCap || '');
     setDetailGhiChu(room.ghiChu || '');
-    setDetailItems({ ...room.items });
+    const sourceItems = scope === 'recruitment' ? getRecruitmentItems(room) : room.items;
+    setDetailItems({ ...sourceItems });
     setDetailError('');
   };
 
@@ -1947,6 +1986,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     try {
       const payload = {
         id: selectedRoom.id,
+        scope: detailScope,
         khoi: detailKhoi.trim(),
         ban: detailBan.trim(),
         phong: cleanPhong,
@@ -1991,7 +2031,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
             mucDichKham: detailMucDich,
             nhaCungCap: detailNhaCungCap,
             ghiChu: detailGhiChu,
-            items: detailItems,
+            items: detailScope === 'periodic' ? { ...detailItems } : selectedRoom.items,
+            recruitmentItems:
+              detailScope === 'recruitment'
+                ? { ...detailItems }
+                : selectedRoom.recruitmentItems || { ...selectedRoom.items },
           });
         }
         setIsDetailEditing(false);
@@ -2011,7 +2055,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         mucDichKham: detailMucDich,
         nhaCungCap: detailNhaCungCap,
         ghiChu: detailGhiChu,
-        items: { ...detailItems },
+        items: detailScope === 'periodic' ? { ...detailItems } : selectedRoom.items,
+        recruitmentItems:
+          detailScope === 'recruitment'
+            ? { ...detailItems }
+            : selectedRoom.recruitmentItems || { ...selectedRoom.items },
         capNhatLuc: new Date().toISOString(),
       };
       const nextList = standards.map((s) => (s.id === selectedRoom.id ? updatedItem : s));
@@ -2294,7 +2342,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         return false;
       }
 
-      if (recFilterTestItem !== 'ALL' && !item.items?.[recFilterTestItem]) {
+      if (recFilterTestItem !== 'ALL' && !getRecruitmentItems(item)?.[recFilterTestItem]) {
         return false;
       }
 
@@ -2374,8 +2422,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   };
 
   // Open Edit Modal
-  const handleOpenEditModal = (room: HealthCheckStandardItem) => {
+  const handleOpenEditModal = (room: HealthCheckStandardItem, explicitScope?: 'recruitment' | 'periodic') => {
+    const scope: 'recruitment' | 'periodic' =
+      explicitScope || (healthSubTab === 'tuyen_dung_tieu_chuan' ? 'recruitment' : 'periodic');
     const org = lookupOrgHierarchyForRoom(room.phong, DEFAULT_ORGANIZATION_HIERARCHY);
+    setFormScope(scope);
     setEditingRoom(room);
     setFormKhoi(room.khoi || org.khoi || '');
     setFormBan(room.ban || org.ban || '');
@@ -2386,7 +2437,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     setFormMucDich(room.mucDichKham);
     setFormNhaCungCap(room.nhaCungCap);
     setFormGhiChu(room.ghiChu);
-    setFormItems({ ...room.items });
+    const sourceItems = scope === 'recruitment' ? getRecruitmentItems(room) : room.items;
+    setFormItems({ ...sourceItems });
     setFormError('');
     setIsFormOpen(true);
   };
@@ -2418,6 +2470,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     try {
       const payload = {
         id: editingRoom?.id,
+        scope: formScope,
         khoi: formKhoi.trim(),
         ban: formBan.trim(),
         phong: cleanPhong,
@@ -2476,7 +2529,14 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         mucDichKham: formMucDich.trim() || 'ĐK',
         nhaCungCap: formNhaCungCap.trim(),
         ghiChu: formGhiChu.trim(),
-        items: { ...formItems },
+        items:
+          editingRoom && formScope === 'recruitment'
+            ? { ...editingRoom.items }
+            : { ...formItems },
+        recruitmentItems:
+          editingRoom && formScope === 'periodic'
+            ? { ...(editingRoom.recruitmentItems || editingRoom.items) }
+            : { ...formItems },
         capNhatLuc: new Date().toISOString(),
       };
       const nextList = editingRoom
@@ -2688,7 +2748,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       const org = lookupOrgHierarchyForRoom(item.phong, DEFAULT_ORGANIZATION_HIERARCHY);
       const k = item.khoi || org.khoi || '';
       const b = item.ban || org.ban || '';
-      const totalRecX = RECRUITMENT_CHECK_ITEMS.filter((col) => Boolean(item.items?.[col.key])).length;
+      const recItems = getRecruitmentItems(item);
+      const totalRecX = RECRUITMENT_CHECK_ITEMS.filter((col) => Boolean(recItems?.[col.key])).length;
       return [
         '',
         idx + 1,
@@ -2697,7 +2758,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         item.phong,
         item.phanLoai,
         item.mucDichKham,
-        ...RECRUITMENT_CHECK_ITEMS.map((col) => (item.items?.[col.key] ? 'X' : '')),
+        ...RECRUITMENT_CHECK_ITEMS.map((col) => (recItems?.[col.key] ? 'X' : '')),
         totalRecX,
         item.nhaCungCap,
         item.ghiChu,
@@ -3913,7 +3974,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       const org = lookupOrgHierarchyForRoom(room.phong, DEFAULT_ORGANIZATION_HIERARCHY);
                       const kName = room.khoi || org.khoi || '—';
                       const bName = room.ban || org.ban || '—';
-                      const mandatoryRecCount = RECRUITMENT_CHECK_ITEMS.filter((col) => room.items?.[col.key]).length;
+                      const recItems = getRecruitmentItems(room);
+                      const mandatoryRecCount = RECRUITMENT_CHECK_ITEMS.filter((col) => recItems?.[col.key]).length;
                       const providerName = room.nhaCungCap || lookupNhaCungCap(room.phong);
                       return (
                         <tr
@@ -3950,7 +4012,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
                           {/* 15 "X" cells */}
                           {RECRUITMENT_CHECK_ITEMS.map((col) => {
-                            const checked = Boolean(room.items?.[col.key]);
+                            const checked = Boolean(recItems?.[col.key]);
                             return (
                               <td
                                 key={col.key}
@@ -6119,7 +6181,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-slate-900">
-                    {isDetailEditing ? 'Chỉnh Sửa 21 Danh Mục Khám (Tích chọn = Ghi "X")' : 'Chi Tiết 21 Danh Mục Khám Lâm Sàng & Xét Nghiệm (Cột G → AA)'}
+                    {isDetailEditing
+                      ? `Chỉnh Sửa Danh Mục Khám — ${detailScope === 'recruitment' ? 'KSK Tuyển Dụng (độc lập)' : 'KSK Định Kỳ (độc lập)'}`
+                      : `Chi Tiết Danh Mục Khám — ${detailScope === 'recruitment' ? 'KSK Tuyển Dụng' : 'KSK Định Kỳ'}`}
                   </h4>
                   <span className="text-xs text-slate-500">
                     {isDetailEditing ? (
@@ -6145,9 +6209,13 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       </div>
                       <div className="space-y-1.5">
                         {cols.map((col) => {
+                          const activeReadItems =
+                            detailScope === 'recruitment'
+                              ? getRecruitmentItems(selectedRoom)
+                              : selectedRoom.items;
                           const isMandatory = isDetailEditing
                             ? Boolean(detailItems[col.key])
-                            : Boolean(selectedRoom.items?.[col.key]);
+                            : Boolean(activeReadItems?.[col.key]);
                           return isDetailEditing ? (
                             <label
                               key={col.key}

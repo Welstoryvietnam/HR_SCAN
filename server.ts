@@ -2,6 +2,7 @@ import express from "express";
 import {accountStore,permissionStore,healthNotificationStore,verifyPassword,createAccountRouter,type Account} from './backend/accountStore.js';
 import { STAFF_SEED_ACCOUNTS } from './backend/staffSeedAccounts.js';
 import { syncOnboardingEmployeesToBenefits } from './backend/benefitsSync.js';
+import { healthStandardsStore } from './backend/healthStandardsStore.js';
 import { createHrmRouter } from './backend/hrm.js';
 import path from "path";
 import fs from "fs";
@@ -2796,20 +2797,31 @@ app.post("/api/organization-hierarchy", (req, res) => {
   res.json({ success: true, data: organizationHierarchy, tieuChuanKksList: tieuChuanKhamSucKhoe });
 });
 
-// SHEET: "Tiêu chuẩn" - QUẢN LÝ TIÊU CHUẨN KHÁM SỨC KHỎE ĐỊNH KỲ
-app.get("/api/sheets/tieu-chuan-ksk", (_req, res) => {
-  res.json({
-    success: true,
-    sheetName: "Tiêu chuẩn",
-    headerRow: 3,
-    dataStartRow: 4,
-    totalCount: tieuChuanKhamSucKhoe.length,
-    data: tieuChuanKhamSucKhoe,
-  });
+// SHEET: "Tiêu chuẩn" - QUẢN LÝ TIÊU CHUẨN KHÁM SỨC KHỎE ĐỊNH KỲ & TUYỂN DỤNG (Lưu bền vững Cloud Firestore + File đĩa)
+app.get("/api/sheets/tieu-chuan-ksk", async (_req, res) => {
+  try {
+    const loaded = await healthStandardsStore.loadStandards(masterHealthStandards);
+    tieuChuanKhamSucKhoe = loaded.items;
+    res.set("Cache-Control", "no-store");
+    res.json({
+      success: true,
+      provider: loaded.provider,
+      sheetName: "Tiêu chuẩn",
+      headerRow: 3,
+      dataStartRow: 4,
+      totalCount: tieuChuanKhamSucKhoe.length,
+      data: tieuChuanKhamSucKhoe,
+    });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
+  }
 });
 
-app.post("/api/sheets/tieu-chuan-ksk", (req, res) => {
+app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
   try {
+    const loaded = await healthStandardsStore.loadStandards(masterHealthStandards);
+    tieuChuanKhamSucKhoe = loaded.items;
+
     const body = req.body || {};
     const phong = String(body.phong || "").trim();
     if (!phong) {
@@ -2838,15 +2850,28 @@ app.post("/api/sheets/tieu-chuan-ksk", (req, res) => {
       }
     }
     const normalizedItems = createHealthItemsMap(selectedKeys);
+    const scope: 'recruitment' | 'periodic' =
+      body.scope === 'recruitment' ? 'recruitment' : 'periodic';
     const orgLookup = lookupOrgHierarchyForRoom(phong, organizationHierarchy);
     const khoi = String(body.khoi !== undefined ? body.khoi : orgLookup.khoi || '').trim();
     const ban = String(body.ban !== undefined ? body.ban : orgLookup.ban || '').trim();
 
     if (existingIdx >= 0) {
+      const prev = tieuChuanKhamSucKhoe[existingIdx];
+      // Nhà cung cấp, phân loại, khu vực, cơ cấu dùng chung;
+      // Hạng mục khám thay đổi ở Tuyển dụng chỉ áp dụng cho recruitmentItems, thay đổi ở Định kỳ chỉ áp dụng cho items
+      const nextItems = scope === 'periodic' ? normalizedItems : prev.items;
+      const nextRecruitmentItems =
+        scope === 'recruitment'
+          ? normalizedItems
+          : prev.recruitmentItems
+          ? { ...prev.recruitmentItems }
+          : { ...prev.items };
+
       const updated: HealthCheckStandardItem = {
-        ...tieuChuanKhamSucKhoe[existingIdx],
-        khoi: khoi || tieuChuanKhamSucKhoe[existingIdx].khoi || '',
-        ban: ban || tieuChuanKhamSucKhoe[existingIdx].ban || '',
+        ...prev,
+        khoi: khoi || prev.khoi || '',
+        ban: ban || prev.ban || '',
         phong,
         thoiHan: String(body.thoiHan || "6 tháng").trim(),
         phanLoai: String(body.phanLoai || "Bếp ngoài").trim(),
@@ -2854,13 +2879,16 @@ app.post("/api/sheets/tieu-chuan-ksk", (req, res) => {
         nhaCungCap: String(body.nhaCungCap || "").trim(),
         ghiChu: String(body.ghiChu || "").trim(),
         khuVuc: String(body.khuVuc || "Bắc Ninh").trim(),
-        items: normalizedItems,
+        items: nextItems,
+        recruitmentItems: nextRecruitmentItems,
         capNhatLuc: new Date().toISOString(),
       };
       tieuChuanKhamSucKhoe[existingIdx] = updated;
+      const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
       return res.json({
         success: true,
-        message: `Đã cập nhật tiêu chuẩn khám sức khỏe cho phòng "${phong}" (Hàng ${updated.stt + 3}).`,
+        provider: saved.provider,
+        message: `Đã cập nhật tiêu chuẩn ${scope === 'recruitment' ? 'KSK tuyển dụng' : 'KSK định kỳ'} cho phòng "${phong}".`,
         data: updated,
         list: tieuChuanKhamSucKhoe,
       });
@@ -2882,13 +2910,16 @@ app.post("/api/sheets/tieu-chuan-ksk", (req, res) => {
       ghiChu: String(body.ghiChu || "").trim(),
       khuVuc: String(body.khuVuc || "Bắc Ninh").trim(),
       items: normalizedItems,
+      recruitmentItems: { ...normalizedItems },
       capNhatLuc: new Date().toISOString(),
     };
 
     tieuChuanKhamSucKhoe.push(created);
+    const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
 
     res.json({
       success: true,
+      provider: saved.provider,
       message: `Đã thêm mới tiêu chuẩn khám sức khỏe cho phòng "${phong}" vào Sheet "Tiêu chuẩn" (STT #${nextStt}).`,
       data: created,
       list: tieuChuanKhamSucKhoe,
@@ -2898,31 +2929,81 @@ app.post("/api/sheets/tieu-chuan-ksk", (req, res) => {
   }
 });
 
-app.delete("/api/sheets/tieu-chuan-ksk/:id", (req, res) => {
-  const { id } = req.params;
-  const target = tieuChuanKhamSucKhoe.find((item) => item.id === id);
-  if (!target) {
-    return res.status(404).json({ error: "Không tìm thấy phòng / địa điểm cần xóa." });
+app.delete("/api/sheets/tieu-chuan-ksk/:id", async (req, res) => {
+  try {
+    const loaded = await healthStandardsStore.loadStandards(masterHealthStandards);
+    tieuChuanKhamSucKhoe = loaded.items;
+
+    const { id } = req.params;
+    const target = tieuChuanKhamSucKhoe.find((item) => item.id === id);
+    if (!target) {
+      return res.status(404).json({ error: "Không tìm thấy phòng / địa điểm cần xóa." });
+    }
+
+    tieuChuanKhamSucKhoe = tieuChuanKhamSucKhoe
+      .filter((item) => item.id !== id)
+      .map((item, idx) => ({ ...item, stt: idx + 1 }));
+
+    const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
+
+    res.json({
+      success: true,
+      provider: saved.provider,
+      message: `Đã xóa phòng "${target.phong}" khỏi Sheet "Tiêu chuẩn".`,
+      list: tieuChuanKhamSucKhoe,
+    });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
   }
-
-  tieuChuanKhamSucKhoe = tieuChuanKhamSucKhoe
-    .filter((item) => item.id !== id)
-    .map((item, idx) => ({ ...item, stt: idx + 1 }));
-
-  res.json({
-    success: true,
-    message: `Đã xóa phòng "${target.phong}" khỏi Sheet "Tiêu chuẩn".`,
-    list: tieuChuanKhamSucKhoe,
-  });
 });
 
-app.post("/api/sheets/tieu-chuan-ksk/reset", (_req, res) => {
-  tieuChuanKhamSucKhoe = JSON.parse(JSON.stringify(masterHealthStandards));
-  res.json({
-    success: true,
-    message: `Đã khôi phục toàn bộ ${tieuChuanKhamSucKhoe.length} địa điểm gốc cho Sheet 'Tiêu chuẩn'.`,
-    list: tieuChuanKhamSucKhoe,
-  });
+app.post("/api/sheets/tieu-chuan-ksk/reset", async (_req, res) => {
+  try {
+    tieuChuanKhamSucKhoe = JSON.parse(JSON.stringify(masterHealthStandards));
+    const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
+    res.json({
+      success: true,
+      provider: saved.provider,
+      message: `Đã khôi phục toàn bộ ${tieuChuanKhamSucKhoe.length} địa điểm gốc cho Sheet 'Tiêu chuẩn'.`,
+      list: tieuChuanKhamSucKhoe,
+    });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// DANH MỤC NHÀ CUNG CẤP KSK (Lưu bền vững Cloud Firestore + File đĩa)
+app.get("/api/health-check/providers", async (_req, res) => {
+  try {
+    const loaded = await healthStandardsStore.loadProviders();
+    res.set("Cache-Control", "no-store");
+    res.json({
+      success: true,
+      provider: loaded.provider,
+      persisted: loaded.persisted,
+      data: loaded.items,
+    });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+app.put("/api/health-check/providers", async (req, res) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : null;
+    if (!items) {
+      return res.status(400).json({ error: "Danh sách nhà cung cấp không hợp lệ." });
+    }
+    const saved = await healthStandardsStore.saveProviders(items);
+    res.json({
+      success: true,
+      provider: saved.provider,
+      updatedAt: saved.updatedAt,
+      data: saved.items,
+    });
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
+  }
 });
 
 // ============================================================================

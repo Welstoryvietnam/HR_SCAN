@@ -245,8 +245,15 @@ export interface HealthCheckStandardItem {
   nhaCungCap: string; // Col AC: Hữu Phúc | Âu Cơ | Huệ Linh | Đông Âu | Medlatec...
   ghiChu: string; // Col AD: Note / Ghi chú đặc biệt
   khuVuc: string; // Col AE: Bắc Ninh | Thái Nguyên | Hà Nội | Ninh Bình | Phú Thọ | Hải Phòng | Nghệ An | TP.HCM
-  items: Record<HealthCheckItemKey, boolean>; // Col G -> AA ('X' = true)
+  items: Record<HealthCheckItemKey, boolean>; // Col G -> AA ('X' = true) — Hạng mục khám KSK Định kỳ
+  recruitmentItems?: Record<HealthCheckItemKey, boolean>; // Hạng mục khám KSK Tuyển dụng (độc lập với Định kỳ)
   capNhatLuc?: string;
+}
+
+export function getRecruitmentItems(
+  room: Pick<HealthCheckStandardItem, 'items' | 'recruitmentItems'>
+): Record<HealthCheckItemKey, boolean> {
+  return room.recruitmentItems || room.items;
 }
 
 /**
