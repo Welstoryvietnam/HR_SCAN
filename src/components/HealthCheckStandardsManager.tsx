@@ -6,6 +6,8 @@ import {
   HEALTH_PRESET_TEMPLATES,
   DEFAULT_HEALTH_CHECK_STANDARDS,
   getRecruitmentItems,
+  getRecruitmentMucDichKham,
+  getRecruitmentGhiChu,
   HEALTH_STANDARD_GAS_CODE_GS,
   createHealthItemsMap,
   lookupOrgHierarchyForRoom,
@@ -1955,9 +1957,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     setDetailPhanLoai(room.phanLoai);
     setDetailKhuVuc(room.khuVuc);
     setDetailThoiHan(room.thoiHan);
-    setDetailMucDich(room.mucDichKham);
+    setDetailMucDich(scope === 'recruitment' ? getRecruitmentMucDichKham(room) : room.mucDichKham);
     setDetailNhaCungCap(room.nhaCungCap || '');
-    setDetailGhiChu(room.ghiChu || '');
+    setDetailGhiChu(scope === 'recruitment' ? getRecruitmentGhiChu(room) : (room.ghiChu || ''));
     const sourceItems = scope === 'recruitment' ? getRecruitmentItems(room) : room.items;
     setDetailItems({ ...sourceItems });
     setDetailError('');
@@ -2028,9 +2030,17 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
             phanLoai: detailPhanLoai,
             khuVuc: detailKhuVuc,
             thoiHan: detailThoiHan,
-            mucDichKham: detailMucDich,
+            mucDichKham: detailScope === 'periodic' ? detailMucDich : selectedRoom.mucDichKham,
+            recruitmentMucDichKham:
+              detailScope === 'recruitment'
+                ? detailMucDich
+                : getRecruitmentMucDichKham(selectedRoom),
             nhaCungCap: detailNhaCungCap,
-            ghiChu: detailGhiChu,
+            ghiChu: detailScope === 'periodic' ? detailGhiChu : selectedRoom.ghiChu,
+            recruitmentGhiChu:
+              detailScope === 'recruitment'
+                ? detailGhiChu
+                : getRecruitmentGhiChu(selectedRoom),
             items: detailScope === 'periodic' ? { ...detailItems } : selectedRoom.items,
             recruitmentItems:
               detailScope === 'recruitment'
@@ -2052,9 +2062,17 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         phanLoai: detailPhanLoai,
         khuVuc: detailKhuVuc,
         thoiHan: detailThoiHan,
-        mucDichKham: detailMucDich,
+        mucDichKham: detailScope === 'periodic' ? detailMucDich : selectedRoom.mucDichKham,
+        recruitmentMucDichKham:
+          detailScope === 'recruitment'
+            ? detailMucDich
+            : getRecruitmentMucDichKham(selectedRoom),
         nhaCungCap: detailNhaCungCap,
-        ghiChu: detailGhiChu,
+        ghiChu: detailScope === 'periodic' ? detailGhiChu : selectedRoom.ghiChu,
+        recruitmentGhiChu:
+          detailScope === 'recruitment'
+            ? detailGhiChu
+            : getRecruitmentGhiChu(selectedRoom),
         items: detailScope === 'periodic' ? { ...detailItems } : selectedRoom.items,
         recruitmentItems:
           detailScope === 'recruitment'
@@ -2434,9 +2452,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     setFormPhanLoai(room.phanLoai);
     setFormKhuVuc(room.khuVuc);
     setFormThoiHan(room.thoiHan);
-    setFormMucDich(room.mucDichKham);
+    setFormMucDich(scope === 'recruitment' ? getRecruitmentMucDichKham(room) : room.mucDichKham);
     setFormNhaCungCap(room.nhaCungCap);
-    setFormGhiChu(room.ghiChu);
+    setFormGhiChu(scope === 'recruitment' ? getRecruitmentGhiChu(room) : room.ghiChu);
     const sourceItems = scope === 'recruitment' ? getRecruitmentItems(room) : room.items;
     setFormItems({ ...sourceItems });
     setFormError('');
@@ -2477,7 +2495,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         phanLoai: formPhanLoai.trim() || 'Bếp ngoài',
         khuVuc: formKhuVuc.trim() || 'Bắc Ninh',
         thoiHan: formThoiHan.trim() || '6 tháng',
-        mucDichKham: formMucDich.trim() || 'ĐK',
+        mucDichKham: formMucDich.trim() || (formScope === 'recruitment' ? 'TD' : 'ĐK'),
         nhaCungCap: formNhaCungCap.trim(),
         ghiChu: formGhiChu.trim(),
         items: formItems,
@@ -2526,9 +2544,23 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         phanLoai: formPhanLoai.trim() || 'Bếp ngoài',
         khuVuc: formKhuVuc.trim() || 'Bắc Ninh',
         thoiHan: formThoiHan.trim() || '6 tháng',
-        mucDichKham: formMucDich.trim() || 'ĐK',
+        mucDichKham:
+          editingRoom && formScope === 'recruitment'
+            ? editingRoom.mucDichKham
+            : formMucDich.trim() || 'ĐK',
+        recruitmentMucDichKham:
+          editingRoom && formScope === 'periodic'
+            ? getRecruitmentMucDichKham(editingRoom)
+            : formMucDich.trim() || 'TD',
         nhaCungCap: formNhaCungCap.trim(),
-        ghiChu: formGhiChu.trim(),
+        ghiChu:
+          editingRoom && formScope === 'recruitment'
+            ? editingRoom.ghiChu
+            : formGhiChu.trim(),
+        recruitmentGhiChu:
+          editingRoom && formScope === 'periodic'
+            ? getRecruitmentGhiChu(editingRoom)
+            : formGhiChu.trim(),
         items:
           editingRoom && formScope === 'recruitment'
             ? { ...editingRoom.items }
@@ -2757,11 +2789,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         b,
         item.phong,
         item.phanLoai,
-        item.mucDichKham,
+        getRecruitmentMucDichKham(item),
         ...RECRUITMENT_CHECK_ITEMS.map((col) => (recItems?.[col.key] ? 'X' : '')),
         totalRecX,
         item.nhaCungCap,
-        item.ghiChu,
+        getRecruitmentGhiChu(item),
         item.khuVuc,
       ];
     });
@@ -4006,7 +4038,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                           </td>
                           <td className="py-2.5 px-2 text-center border-r border-slate-100 whitespace-nowrap">
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">
-                              {room.mucDichKham}
+                              {getRecruitmentMucDichKham(room)}
                             </span>
                           </td>
 
@@ -4050,7 +4082,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 text-[11px] border-r border-slate-100">
-                            {room.ghiChu || 'Tiêu chuẩn KSK tuyển dụng theo quy định công ty.'}
+                            {getRecruitmentGhiChu(room) || 'Tiêu chuẩn KSK tuyển dụng theo quy định công ty.'}
                           </td>
                           <td className="py-2.5 px-2.5 text-slate-700 font-medium border-r border-slate-100 whitespace-nowrap">
                             {room.khuVuc || '—'}
@@ -6150,7 +6182,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                   <div>
                     <div className="text-slate-400 font-medium">Mục đích (Cột F)</div>
                     <div className="font-bold text-slate-900 mt-0.5">
-                      {selectedRoom.mucDichKham}
+                      {detailScope === 'recruitment' ? getRecruitmentMucDichKham(selectedRoom) : selectedRoom.mucDichKham}
                     </div>
                   </div>
                   <div>
@@ -6168,11 +6200,13 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 </div>
               )}
 
-              {!isDetailEditing && selectedRoom.ghiChu && (
+              {!isDetailEditing &&
+                (detailScope === 'recruitment' ? getRecruitmentGhiChu(selectedRoom) : selectedRoom.ghiChu) && (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-2.5 text-xs text-amber-950">
                   <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <strong>Note / Ghi chú đặc biệt (Cột AD):</strong> {selectedRoom.ghiChu}
+                    <strong>Note / Ghi chú đặc biệt ({detailScope === 'recruitment' ? 'KSK Tuyển dụng' : 'KSK Định kỳ'}):</strong>{' '}
+                    {detailScope === 'recruitment' ? getRecruitmentGhiChu(selectedRoom) : selectedRoom.ghiChu}
                   </div>
                 </div>
               )}

@@ -241,9 +241,11 @@ export interface HealthCheckStandardItem {
   phong: string; // Col C: Tên Phòng / Điểm bếp / Đơn vị
   thoiHan: string; // Col D: 6 tháng | 12 tháng | 6 tháng (bếp chính)-12 tháng (bếp phụ)
   phanLoai: string; // Col E: Bếp Samsung | Bếp ngoài | OFFICE
-  mucDichKham: string; // Col F: ĐK | ĐK VP | ĐK 4C | ĐK & GPLĐ | TD & GPLĐ
+  mucDichKham: string; // Col F: ĐK | ĐK VP | ĐK 4C | ĐK & GPLĐ | TD & GPLĐ (KSK Định kỳ)
+  recruitmentMucDichKham?: string; // Mục đích khám KSK Tuyển dụng (độc lập với Định kỳ)
   nhaCungCap: string; // Col AC: Hữu Phúc | Âu Cơ | Huệ Linh | Đông Âu | Medlatec...
-  ghiChu: string; // Col AD: Note / Ghi chú đặc biệt
+  ghiChu: string; // Col AD: Note / Ghi chú đặc biệt (KSK Định kỳ)
+  recruitmentGhiChu?: string; // Ghi chú KSK Tuyển dụng (độc lập với Định kỳ)
   khuVuc: string; // Col AE: Bắc Ninh | Thái Nguyên | Hà Nội | Ninh Bình | Phú Thọ | Hải Phòng | Nghệ An | TP.HCM
   items: Record<HealthCheckItemKey, boolean>; // Col G -> AA ('X' = true) — Hạng mục khám KSK Định kỳ
   recruitmentItems?: Record<HealthCheckItemKey, boolean>; // Hạng mục khám KSK Tuyển dụng (độc lập với Định kỳ)
@@ -254,6 +256,18 @@ export function getRecruitmentItems(
   room: Pick<HealthCheckStandardItem, 'items' | 'recruitmentItems'>
 ): Record<HealthCheckItemKey, boolean> {
   return room.recruitmentItems || room.items;
+}
+
+export function getRecruitmentMucDichKham(
+  room: Pick<HealthCheckStandardItem, 'mucDichKham' | 'recruitmentMucDichKham'>
+): string {
+  return room.recruitmentMucDichKham !== undefined ? room.recruitmentMucDichKham : room.mucDichKham;
+}
+
+export function getRecruitmentGhiChu(
+  room: Pick<HealthCheckStandardItem, 'ghiChu' | 'recruitmentGhiChu'>
+): string {
+  return room.recruitmentGhiChu !== undefined ? room.recruitmentGhiChu : room.ghiChu;
 }
 
 /**

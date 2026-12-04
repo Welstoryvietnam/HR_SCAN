@@ -2859,7 +2859,7 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
     if (existingIdx >= 0) {
       const prev = tieuChuanKhamSucKhoe[existingIdx];
       // Nhà cung cấp, phân loại, khu vực, cơ cấu dùng chung;
-      // Hạng mục khám thay đổi ở Tuyển dụng chỉ áp dụng cho recruitmentItems, thay đổi ở Định kỳ chỉ áp dụng cho items
+      // Hạng mục khám, Mục đích khám và Ghi chú tách độc lập giữa Tuyển dụng và Định kỳ
       const nextItems = scope === 'periodic' ? normalizedItems : prev.items;
       const nextRecruitmentItems =
         scope === 'recruitment'
@@ -2867,6 +2867,8 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
           : prev.recruitmentItems
           ? { ...prev.recruitmentItems }
           : { ...prev.items };
+      const submittedMucDich = String(body.mucDichKham || (scope === 'recruitment' ? 'TD' : 'ĐK')).trim();
+      const submittedGhiChu = String(body.ghiChu || "").trim();
 
       const updated: HealthCheckStandardItem = {
         ...prev,
@@ -2875,9 +2877,21 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
         phong,
         thoiHan: String(body.thoiHan || "6 tháng").trim(),
         phanLoai: String(body.phanLoai || "Bếp ngoài").trim(),
-        mucDichKham: String(body.mucDichKham || "ĐK").trim(),
+        mucDichKham: scope === 'periodic' ? submittedMucDich : prev.mucDichKham,
+        recruitmentMucDichKham:
+          scope === 'recruitment'
+            ? submittedMucDich
+            : prev.recruitmentMucDichKham !== undefined
+            ? prev.recruitmentMucDichKham
+            : prev.mucDichKham,
         nhaCungCap: String(body.nhaCungCap || "").trim(),
-        ghiChu: String(body.ghiChu || "").trim(),
+        ghiChu: scope === 'periodic' ? submittedGhiChu : prev.ghiChu,
+        recruitmentGhiChu:
+          scope === 'recruitment'
+            ? submittedGhiChu
+            : prev.recruitmentGhiChu !== undefined
+            ? prev.recruitmentGhiChu
+            : prev.ghiChu,
         khuVuc: String(body.khuVuc || "Bắc Ninh").trim(),
         items: nextItems,
         recruitmentItems: nextRecruitmentItems,
@@ -2897,6 +2911,8 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
     const nextStt =
       tieuChuanKhamSucKhoe.reduce((max, item) => Math.max(max, item.stt || 0), 0) + 1;
 
+    const initialMucDich = String(body.mucDichKham || (scope === 'recruitment' ? 'TD' : 'ĐK')).trim();
+    const initialGhiChu = String(body.ghiChu || "").trim();
     const created: HealthCheckStandardItem = {
       id: body.id || `KSK_${Date.now()}`,
       stt: nextStt,
@@ -2905,9 +2921,11 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
       phong,
       thoiHan: String(body.thoiHan || "6 tháng").trim(),
       phanLoai: String(body.phanLoai || "Bếp ngoài").trim(),
-      mucDichKham: String(body.mucDichKham || "ĐK").trim(),
+      mucDichKham: initialMucDich,
+      recruitmentMucDichKham: initialMucDich,
       nhaCungCap: String(body.nhaCungCap || "").trim(),
-      ghiChu: String(body.ghiChu || "").trim(),
+      ghiChu: initialGhiChu,
+      recruitmentGhiChu: initialGhiChu,
       khuVuc: String(body.khuVuc || "Bắc Ninh").trim(),
       items: normalizedItems,
       recruitmentItems: { ...normalizedItems },
