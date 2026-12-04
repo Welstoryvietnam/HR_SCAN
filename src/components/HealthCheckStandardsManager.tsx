@@ -5876,8 +5876,10 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           })}
         </div>
       )}
+        </div>
+      )}
 
-      {/* 4. DETAIL INSPECTION MODAL (DRAWER / DIALOG) */}
+      {/* 4. DETAIL INSPECTION MODAL (SHARED BY TUYỂN DỤNG & ĐỊNH KỲ) */}
       {selectedRoom && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
@@ -6771,8 +6773,6 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               )}
             </div>
           </div>
-        </div>
-      )}
         </div>
       )}
 
