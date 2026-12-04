@@ -127,17 +127,16 @@ export function readExitInterviews(): ExitInterviewRecord[] {
   try {
     if (fs.existsSync(INTERVIEWS_FILE)) {
       const raw = JSON.parse(fs.readFileSync(INTERVIEWS_FILE, 'utf8'));
-      if (Array.isArray(raw) && raw.length > 0) {
+      if (Array.isArray(raw)) {
         memInterviews = raw.map((r, i) => hydrateExitRecord(r, i));
         return memInterviews;
       }
     }
   } catch {
-    // fallback
+    // fallback to empty list
   }
-  const seeded = loadSampleExitInterviews();
-  writeExitInterviews(seeded);
-  return seeded;
+  memInterviews = [];
+  return memInterviews;
 }
 
 export function writeExitInterviews(list: ExitInterviewRecord[]): ExitInterviewRecord[] {
