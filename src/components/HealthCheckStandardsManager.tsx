@@ -752,6 +752,141 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     } catch {}
   }, [draftRecruitmentRegs]);
 
+  // 2 lựa chọn đầu vào Bước 1: (1) Lấy kết quả từ nhóm Zalo | (2) Upload ảnh CCCD trực tiếp
+  interface ZaloKskInboxItem {
+    id: string;
+    hoVaTen: string;
+    soCCCD: string;
+    ngaySinh: string;
+    gioiTinh: string;
+    khoi?: string;
+    ban?: string;
+    phong?: string;
+    ngayDangKyKham?: string;
+    ngayHenKham?: string;
+    nguoiDangKy?: string;
+    ghiChu?: string;
+    createdAt?: string;
+  }
+
+  const [registrationInputMode, setRegistrationInputMode] = useState<'zalo' | 'upload'>('upload');
+  const [zaloInboxItems, setZaloInboxItems] = useState<ZaloKskInboxItem[]>([]);
+  const [zaloInboxLoading, setZaloInboxLoading] = useState(false);
+  const [selectedZaloIds, setSelectedZaloIds] = useState<string[]>([]);
+
+  const toIsoDateFromDmy = (raw?: string): string => {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+    const m = val.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+    if (!m) return val;
+    const dd = m[1].padStart(2, '0');
+    const mm = m[2].padStart(2, '0');
+    const yyyy = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const fetchZaloInbox = async (silent = false) => {
+    setZaloInboxLoading(true);
+    try {
+      const res = await safeFetchJson<{
+        success?: boolean;
+        items?: ZaloKskInboxItem[];
+      }>('/api/health-check/zalo-inbox', { method: 'GET' });
+      const items = Array.isArray(res?.data?.items) ? res.data.items : [];
+      setZaloInboxItems(items);
+      setSelectedZaloIds(items.map((it) => it.id));
+      if (!silent) {
+        showToast(
+          'success',
+          items.length > 0
+            ? `Đã tải ${items.length} hồ sơ KSK mới từ nhóm Zalo.`
+            : 'Hiện chưa có hồ sơ KSK mới nào từ nhóm Zalo.'
+        );
+      }
+    } catch (err) {
+      if (!silent) {
+        showToast('error', `Không tải được hàng chờ Zalo: ${(err as Error).message}`);
+      }
+    } finally {
+      setZaloInboxLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (healthSubTab === 'tuyen_dung_dang_ky' && (isAdmin || isRecruiter)) {
+      void fetchZaloInbox(true);
+    }
+  }, [healthSubTab, isAdmin, isRecruiter]);
+
+  const handleDismissZaloInboxItem = async (id: string) => {
+    try {
+      await safeFetchJson('/api/health-check/zalo-inbox/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [id] }),
+      });
+      setZaloInboxItems((prev) => prev.filter((x) => x.id !== id));
+      setSelectedZaloIds((prev) => prev.filter((x) => x !== id));
+    } catch (err) {
+      showToast('error', `Không xóa được mục Zalo: ${(err as Error).message}`);
+    }
+  };
+
+  const handleImportZaloInboxToDrafts = async () => {
+    const chosen = zaloInboxItems.filter((it) => selectedZaloIds.includes(it.id));
+    if (chosen.length === 0) {
+      showToast('error', 'Vui lòng chọn ít nhất 1 hồ sơ từ Zalo để đưa vào bảng!');
+      return;
+    }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const defaultProvider = providers[0]?.tenNhaCungCap || 'Phòng khám Đa khoa Hữu Phúc';
+    const orgTree = organizationHierarchy && organizationHierarchy.length > 0
+      ? organizationHierarchy
+      : DEFAULT_ORGANIZATION_HIERARCHY_FALLBACK;
+    const mapped: RecruitmentHealthRegItem[] = chosen.map((it, idx) => {
+      const room = String(it.phong || '').trim();
+      const org = room ? lookupOrgHierarchyForRoom(room, orgTree) : null;
+      return {
+        id: `reg-zalo-${Date.now()}-${idx}`,
+        hoVaTen: String(it.hoVaTen || '').trim(),
+        soCCCD: String(it.soCCCD || '').trim(),
+        ngaySinh: toIsoDateFromDmy(it.ngaySinh),
+        gioiTinh: String(it.gioiTinh || 'Nam').trim() || 'Nam',
+        khoi: String(it.khoi || org?.khoi || '').trim(),
+        ban: String(it.ban || org?.ban || '').trim(),
+        phong: room,
+        congViec: '',
+        chucVu: '',
+        nhaCungCap: defaultProvider,
+        ngayDangKyKham: toIsoDateFromDmy(it.ngayDangKyKham) || todayIso,
+        ngayHenKham: toIsoDateFromDmy(it.ngayHenKham) || todayIso,
+        nguoiDangKy: String(it.nguoiDangKy || currentUser?.name || currentUser?.email || 'Zalo Bot').trim(),
+        ghiChu: String(it.ghiChu || 'Lấy từ nhóm Zalo Bot').trim(),
+      };
+    });
+
+    setDraftRecruitmentRegs((prev) => [...mapped, ...prev]);
+
+    try {
+      const consumedIds = chosen.map((c) => c.id);
+      await safeFetchJson('/api/health-check/zalo-inbox/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: consumedIds }),
+      });
+      setZaloInboxItems((prev) => prev.filter((x) => !consumedIds.includes(x.id)));
+      setSelectedZaloIds((prev) => prev.filter((x) => !consumedIds.includes(x)));
+    } catch {
+      // Non-fatal: drafts are already in the table
+    }
+
+    showToast(
+      'success',
+      `Đã đưa ${mapped.length} hồ sơ từ nhóm Zalo vào bảng đăng ký bên dưới!`
+    );
+  };
+
   const [isRegModalOpen, setIsRegModalOpen] = useState(false);
   const [editingReg, setEditingReg] = useState<RecruitmentHealthRegItem | null>(null);
   const [regHoVaTen, setRegHoVaTen] = useState('');
@@ -2762,7 +2897,157 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
       {healthSubTab === 'tuyen_dung_dang_ky' && (isAdmin || isRecruiter) && (
         <div className="space-y-6 animate-fade-in">
-          {/* TOP: Multi-Candidate Compact Dark Upload Boxes (Isolated per candidate) */}
+          {/* Thanh chọn 2 phương thức nhập hồ sơ KSK tại Bước 1 */}
+          <div className="flex flex-wrap items-center gap-2 bg-white rounded-2xl border border-slate-200 p-2 shadow-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setRegistrationInputMode('zalo');
+                void fetchZaloInbox(true);
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                registrationInputMode === 'zalo'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }`}
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>1. Lấy kết quả từ nhóm Zalo</span>
+              {zaloInboxItems.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    registrationInputMode === 'zalo'
+                      ? 'bg-white text-blue-700'
+                      : 'bg-rose-500 text-white'
+                  }`}
+                >
+                  {zaloInboxItems.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegistrationInputMode('upload')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                registrationInputMode === 'upload'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>2. Upload ảnh CCCD trực tiếp (Hiện tại)</span>
+            </button>
+          </div>
+
+          {/* Lựa chọn 1: Lấy kết quả từ nhóm Zalo */}
+          {registrationInputMode === 'zalo' && (
+            <div className="bg-[#0f172a] rounded-2xl border border-slate-800 p-4 sm:p-5 text-slate-100 shadow-xl space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-100">
+                    Bước 1 (Zalo): Lấy Hồ Sơ CCCD Từ Nhóm Zalo Bot
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Kiểm tra danh sách Bot đã đọc từ nhóm Zalo, chọn hồ sơ và đưa vào bảng đăng ký bên dưới. Nếu thiếu người, chuyển sang Lựa chọn 2 để upload bổ sung.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void fetchZaloInbox(false)}
+                    disabled={zaloInboxLoading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className={`w-3.5 h-3.5 text-sky-400 ${zaloInboxLoading ? 'animate-spin' : ''}`} />
+                    <span>{zaloInboxLoading ? 'Đang tải...' : 'Làm mới từ Zalo'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleImportZaloInboxToDrafts()}
+                    disabled={selectedZaloIds.length === 0}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-bold shadow-sm cursor-pointer transition"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Đưa vào bảng đăng ký ({selectedZaloIds.length})</span>
+                  </button>
+                </div>
+              </div>
+
+              {zaloInboxItems.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/50 py-8 px-4 text-center text-xs text-slate-400">
+                  Chưa có hồ sơ KSK mới nào từ nhóm Zalo. Nhân viên chỉ cần gửi ảnh CCCD kèm lệnh <span className="text-amber-300 font-semibold">/ksk Tên bếp Ngày khám</span> cho Bot HR Welstory, sau đó bấm <span className="text-sky-300 font-semibold">Làm mới từ Zalo</span>.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-800/90 text-slate-300">
+                      <tr>
+                        <th className="px-3 py-2 w-8">
+                          <input
+                            type="checkbox"
+                            checked={selectedZaloIds.length === zaloInboxItems.length && zaloInboxItems.length > 0}
+                            onChange={(e) =>
+                              setSelectedZaloIds(e.target.checked ? zaloInboxItems.map((it) => it.id) : [])
+                            }
+                          />
+                        </th>
+                        <th className="px-3 py-2">Ngày khám</th>
+                        <th className="px-3 py-2">Tên bếp</th>
+                        <th className="px-3 py-2">Họ và tên</th>
+                        <th className="px-3 py-2">Số CCCD</th>
+                        <th className="px-3 py-2">Ngày sinh</th>
+                        <th className="px-3 py-2">Giới tính</th>
+                        <th className="px-3 py-2">Người gửi</th>
+                        <th className="px-3 py-2 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 bg-slate-900/60">
+                      {zaloInboxItems.map((item) => {
+                        const checked = selectedZaloIds.includes(item.id);
+                        return (
+                          <tr key={item.id} className="hover:bg-slate-800/40">
+                            <td className="px-3 py-2">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) =>
+                                  setSelectedZaloIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, item.id]
+                                      : prev.filter((id) => id !== item.id)
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-3 py-2 font-mono text-amber-300">{item.ngayHenKham || '-'}</td>
+                            <td className="px-3 py-2 font-semibold text-sky-300">{item.phong || '-'}</td>
+                            <td className="px-3 py-2 font-semibold text-slate-100">{item.hoVaTen || '-'}</td>
+                            <td className="px-3 py-2 font-mono text-emerald-300">{item.soCCCD || '-'}</td>
+                            <td className="px-3 py-2">{item.ngaySinh || '-'}</td>
+                            <td className="px-3 py-2">{item.gioiTinh || '-'}</td>
+                            <td className="px-3 py-2 text-slate-300">{item.nguoiDangKy || '-'}</td>
+                            <td className="px-3 py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => void handleDismissZaloInboxItem(item.id)}
+                                className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                                title="Bỏ qua hồ sơ này"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Lựa chọn 2: Multi-Candidate Compact Dark Upload Boxes (Phương thức hiện tại) */}
+          {registrationInputMode === 'upload' && (
           <div className="bg-[#0f172a] rounded-2xl border border-slate-800 p-4 sm:p-5 text-slate-100 shadow-xl space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div>
@@ -2957,6 +3242,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               ))}
             </div>
           </div>
+          )}
 
           {/* BOTTOM: Bảng thông tin đăng ký khám sức khỏe tuyển dụng (Chỉnh sửa trực tiếp trên bảng, chỉ hiển thị Phòng) */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-5 sm:p-6 space-y-4">

@@ -186,6 +186,8 @@ export class HealthNotificationStore {
   private memoryNotifs: HealthNotificationRecord[] = [];
   private memoryRegs: any[] | null = null;
   private memoryRegsUpdatedAt = '';
+  private memoryZaloInbox: any[] = [];
+  private memoryZaloInboxUpdatedAt = '';
 
   async loadNotifications(): Promise<{
     provider: 'firestore' | 'local';
@@ -333,6 +335,105 @@ export class HealthNotificationStore {
       }
     }
     return { provider: 'firestore' as const, registrations: safeItems, updatedAt };
+  }
+
+  async loadZaloInbox(): Promise<{
+    provider: 'firestore' | 'local';
+    items: any[];
+    updatedAt: string;
+  }> {
+    if (!firestoreConfigured()) {
+      return {
+        provider: 'local',
+        items: this.memoryZaloInbox,
+        updatedAt: this.memoryZaloInboxUpdatedAt,
+      };
+    }
+    try {
+      const doc = await this.regStore.get('zalo_ksk_inbox');
+      const items = Array.isArray(doc.record?.items) ? doc.record.items : [];
+      this.memoryZaloInbox = items;
+      this.memoryZaloInboxUpdatedAt = String(doc.record?.updatedAt || doc.version || '');
+      return {
+        provider: 'firestore',
+        items,
+        updatedAt: this.memoryZaloInboxUpdatedAt,
+      };
+    } catch (e) {
+      if (e instanceof StorageError && e.status === 404) {
+        return {
+          provider: 'firestore',
+          items: this.memoryZaloInbox,
+          updatedAt: this.memoryZaloInboxUpdatedAt,
+        };
+      }
+      throw e;
+    }
+  }
+
+  private async persistZaloInbox(items: any[]) {
+    const safeItems = Array.isArray(items) ? items.slice(0, 300) : [];
+    const updatedAt = new Date().toISOString();
+    this.memoryZaloInbox = safeItems;
+    this.memoryZaloInboxUpdatedAt = updatedAt;
+    const record = {
+      id: 'zalo_ksk_inbox',
+      items: safeItems,
+      updatedAt,
+    };
+    if (!firestoreConfigured()) {
+      return { provider: 'local' as const, items: safeItems, updatedAt };
+    }
+    try {
+      const existing = await this.regStore.get('zalo_ksk_inbox');
+      await this.regStore.update('zalo_ksk_inbox', record, existing.version);
+    } catch (e) {
+      if (e instanceof StorageError && e.status === 404) {
+        await this.regStore.create([record]);
+      } else {
+        throw e;
+      }
+    }
+    return { provider: 'firestore' as const, items: safeItems, updatedAt };
+  }
+
+  async addZaloInboxItem(item: any) {
+    const current = await this.loadZaloInbox();
+    const cccd = String(item?.soCCCD || '').trim();
+    const ngayHen = String(item?.ngayHenKham || '').trim();
+    const existing = cccd
+      ? current.items.find(
+          (x) =>
+            String(x?.soCCCD || '').trim() === cccd &&
+            String(x?.ngayHenKham || '').trim() === ngayHen
+        )
+      : null;
+    if (existing) {
+      return {
+        provider: current.provider,
+        duplicate: true,
+        item: existing,
+        items: current.items,
+        updatedAt: current.updatedAt,
+      };
+    }
+    const next = [item, ...current.items];
+    const saved = await this.persistZaloInbox(next);
+    return {
+      provider: saved.provider,
+      duplicate: false,
+      item,
+      items: saved.items,
+      updatedAt: saved.updatedAt,
+    };
+  }
+
+  async consumeZaloInboxItems(ids: string[]) {
+    const idSet = new Set((ids || []).map((id) => String(id || '').trim()).filter(Boolean));
+    const current = await this.loadZaloInbox();
+    const next =
+      idSet.size === 0 ? [] : current.items.filter((x) => !idSet.has(String(x?.id || '')));
+    return this.persistZaloInbox(next);
   }
 }
 

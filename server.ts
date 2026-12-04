@@ -6,7 +6,7 @@ import { createHrmRouter } from './backend/hrm.js';
 import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { recognizeImage, OCRError } from "./backend/ocrService.js";
 import { parseOCRProfile } from "./backend/ocrProfile.js";
 import {assistGeminiOCR,geminiOCRCapabilities} from './backend/geminiOCR.js';
@@ -1428,6 +1428,115 @@ app.put('/api/health-check/registrations', requirePersonnelSession, async (req, 
       success: true,
       provider: result.provider,
       registrations: result.registrations,
+      updatedAt: result.updatedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+// Tích hợp Zalo Bot -> Hàng chờ đăng ký KSK (Lựa chọn 1 tại Bước 1)
+function verifyZaloIntegrationKey(req: express.Request): boolean {
+  const expected = String(process.env.ZALO_BOT_INTEGRATION_KEY || '').trim();
+  const provided = String(req.header('x-bot-integration-key') || '').trim();
+  if (!expected || !provided) return false;
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(provided, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+app.post('/api/integrations/zalo/health-check/inbox', async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!verifyZaloIntegrationKey(req)) {
+      res.status(401).json({ success: false, error: 'Unauthorized: invalid X-Bot-Integration-Key' });
+      return;
+    }
+    const body = req.body || {};
+    const hoVaTen = String(body.hoVaTen || '').trim();
+    const soCCCD = String(body.soCCCD || '').trim();
+    const ngaySinh = String(body.ngaySinh || '').trim();
+    const gioiTinh = String(body.gioiTinh || '').trim();
+    const phong = String(body.phong || '').trim();
+    const ngayHenKham = String(body.ngayHenKham || '').trim();
+    const ngayDangKyKham = String(body.ngayDangKyKham || '').trim();
+    const nguoiDangKy = String(body.nguoiDangKy || 'Zalo Bot').trim();
+    const ghiChu = String(body.ghiChu || 'Đăng ký từ Zalo Bot').trim();
+
+    if (!soCCCD && !hoVaTen) {
+      res.status(400).json({ success: false, error: 'Thiếu thông tin Họ tên và Số CCCD' });
+      return;
+    }
+
+    // Tự động tra Khối / Ban từ danh mục tiêu chuẩn KSK theo Tên bếp (phong)
+    let khoi = String(body.khoi || '').trim();
+    let ban = String(body.ban || '').trim();
+    if (phong && (!khoi || !ban)) {
+      const normalizedRoom = phong.toLowerCase().replace(/^bếp\s+/i, '').trim();
+      const matched = tieuChuanKhamSucKhoe.find((s) => {
+        const roomVal = String((s as any).phong || '').toLowerCase().trim();
+        return roomVal && (roomVal === phong.toLowerCase() || roomVal === normalizedRoom || roomVal.includes(normalizedRoom));
+      });
+      if (matched) {
+        khoi = khoi || String((matched as any).khoi || '').trim();
+        ban = ban || String((matched as any).ban || '').trim();
+      }
+    }
+
+    const item = {
+      id: `zalo_ksk_${Date.now()}_${randomUUID().slice(0, 6)}`,
+      hoVaTen,
+      soCCCD,
+      ngaySinh,
+      gioiTinh,
+      khoi,
+      ban,
+      phong,
+      ngayDangKyKham,
+      ngayHenKham,
+      nguoiDangKy,
+      ghiChu,
+      createdAt: new Date().toISOString(),
+    };
+
+    const result = await healthNotificationStore.addZaloInboxItem(item);
+    res.json({
+      success: true,
+      provider: result.provider,
+      duplicate: result.duplicate,
+      item: result.item,
+      pendingCount: result.items.length,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.get('/api/health-check/zalo-inbox', requirePersonnelSession, async (_req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = await healthNotificationStore.loadZaloInbox();
+    res.json({
+      success: true,
+      provider: result.provider,
+      items: result.items,
+      updatedAt: result.updatedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.post('/api/health-check/zalo-inbox/consume', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map((x: any) => String(x || '')) : [];
+    const result = await healthNotificationStore.consumeZaloInboxItems(ids);
+    res.json({
+      success: true,
+      provider: result.provider,
+      items: result.items,
       updatedAt: result.updatedAt,
     });
   } catch (error) {
