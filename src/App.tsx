@@ -130,15 +130,20 @@ export default function App() {
     standards: number;
     providers: number;
   }>(() => {
-    let regs = 2;
-    let completedRegs = 1;
+    let regs = 0;
+    let completedRegs = 0;
     let standards = 0;
-    let providers = 3;
+    let providers = 0;
     try {
       const r = JSON.parse(localStorage.getItem('hr_recruitment_health_regs') || 'null');
       if (Array.isArray(r)) {
-        regs = r.length;
-        completedRegs = r.filter((item: any) => {
+        const filtered = r.filter((item: any) => {
+          const id = String(item?.id || '').trim();
+          const cccd = String(item?.soCCCD || '').trim();
+          return !((id === 'reg-1' && cccd === '001098002345') || (id === 'reg-2' && cccd === '038195004123'));
+        });
+        regs = filtered.length;
+        completedRegs = filtered.filter((item: any) => {
           const st = String(item?.trangThai || '').toLowerCase();
           return st.includes('đã khám') || st.includes('đạt') || st.includes('không đạt');
         }).length;

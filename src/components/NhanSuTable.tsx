@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NhanSuRecord, UserProfile, TieuChuanLuongItem } from '../types';
 import { exportBienDongNhanSuExcel } from '../utils/excelExport';
 import { exportHouseholdAppendix } from '../utils/householdExport';
+import { safeFetchJson } from '../utils/apiHelper';
 import { EditRecordModal } from './EditRecordModal';
 import {
   Download,
@@ -169,6 +170,46 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
   } | null>(null);
 
   const [recruitmentRefreshTick, setRecruitmentRefreshTick] = useState(0);
+  const [isClearingAllRecords, setIsClearingAllRecords] = useState(false);
+
+  const handleClearAllRecords = async () => {
+    if (!isRealAdmin) return;
+    if (
+      !window.confirm(
+        'Bạn có chắc chắn muốn XÓA TOÀN BỘ danh sách hồ sơ nhân viên mới, bản nháp đang lưu và lịch sử email thử nghiệm?\n\n(Bảng Tiêu chuẩn lương, Cơ cấu tổ chức và Tiêu chuẩn KSK vẫn được GIỮ NGUYÊN)'
+      )
+    ) {
+      return;
+    }
+    setIsClearingAllRecords(true);
+    try {
+      const res = await safeFetchJson<{
+        success: boolean;
+        summary?: { deletedRecordsCount?: number; deletedDraftsCount?: number };
+        error?: string;
+      }>('/api/admin/clear-demo-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'records' }),
+      });
+      if (!res.ok || !res.data?.success) {
+        notify('error', res.data?.error || res.error || 'Không thể xóa toàn bộ hồ sơ trên máy chủ.');
+        return;
+      }
+      try {
+        localStorage.removeItem('hr_transfer_recruitment_candidate');
+      } catch {}
+      onRefresh();
+      notify(
+        'success',
+        `Đã xóa trắng toàn bộ hồ sơ nhân sự (${res.data.summary?.deletedRecordsCount ?? 0} hồ sơ, ${res.data.summary?.deletedDraftsCount ?? 0} bản nháp).`
+      );
+    } catch (err) {
+      notify('error', `Lỗi khi xóa toàn bộ hồ sơ: ${(err as Error).message}`);
+    } finally {
+      setIsClearingAllRecords(false);
+    }
+  };
 
   const recruitmentMap = React.useMemo(() => {
     try {
@@ -491,6 +532,17 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
               >
                 <Settings2 className="w-4 h-4" />
                 <span>Phân Quyền Tính Năng</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClearAllRecords}
+                disabled={isClearingAllRecords}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+                title="Xóa toàn bộ hồ sơ nhân sự & bản nháp thử nghiệm (giữ nguyên Tiêu chuẩn lương & danh mục chuẩn)"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isClearingAllRecords ? 'Đang xóa...' : 'Xóa toàn bộ hồ sơ'}</span>
               </button>
             </>
           )}

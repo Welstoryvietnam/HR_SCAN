@@ -377,52 +377,7 @@ export interface HealthCheckParticipant {
   thamGiaHienMau: boolean;
 }
 
-let healthCheckParticipants: HealthCheckParticipant[] = [];
-try {
-  const pPath = path.join(process.cwd(), 'public/assets/aistudio/B_ng_t_ng_h_p_danh_s_ch_tham_gia_ho_t___ng_ng_y_21_c9871e1c.11_-_khu_y_n_phong_');
-  if (fs.existsSync(pPath)) {
-    const content = fs.readFileSync(pPath, 'utf-8');
-    const lines = content.split(/\r?\n/);
-    let idx = 1;
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      const cols: string[] = [];
-      let inQuote = false;
-      let curr = '';
-      for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (c === '"') inQuote = !inQuote;
-        else if (c === ',' && !inQuote) {
-          cols.push(curr.trim());
-          curr = '';
-        } else {
-          curr += c;
-        }
-      }
-      cols.push(curr.trim());
-      const name = cols[1];
-      const unit = cols[2];
-      const phone = cols[3];
-      const ksk = cols[4];
-      const blood = cols[5];
-
-      if (name && name !== 'Họ và tên' && name !== 'DANH SÁCH' && !name.includes('Đoàn viên')) {
-        healthCheckParticipants.push({
-          id: `PART_${idx}`,
-          stt: idx++,
-          hoVaTen: name,
-          donViCongTac: unit || '',
-          soDienThoai: phone || '',
-          thamGiaKhamSucKhoe: ksk === '1' || ksk?.toLowerCase() === 'x' || Boolean(ksk),
-          thamGiaHienMau: blood === '1' || blood?.toLowerCase() === 'x' || Boolean(blood),
-        });
-      }
-    }
-    console.log(`Loaded ${healthCheckParticipants.length} health check participants from Yen Phong.`);
-  }
-} catch (e) {
-  console.warn('Could not load participants file:', e);
-}
+const healthCheckParticipants: HealthCheckParticipant[] = [];
 
 app.get("/api/sheets/tham-gia-ksk", (_req, res) => {
   res.json({
@@ -960,16 +915,7 @@ let emailLogs: Array<{
   subject: string;
   htmlContent: string;
   status: "Thành công" | "Thất bại";
-}> = [
-  {
-    id: "mail_init_1",
-    timestamp: "2026-09-10T10:00:45.000Z",
-    toEmail: "Happyendpu@gmail.com",
-    subject: "Xác nhận tiếp nhận hồ sơ nhân sự - LÊ HOÀNG MINH",
-    htmlContent: "Thông tin hồ sơ nhân sự của bạn đã được ghi nhận vào hệ thống với Tổng thu nhập dự kiến: 32.000.000 VNĐ.",
-    status: "Thành công"
-  }
-];
+}> = [];
 
 // Lưu/Tải bền vững bảng Tiêu Chuẩn Lương vào đĩa (data/tieu-chuan-luong.json)
 const TIEU_CHUAN_LUONG_FILE = path.resolve(process.cwd(), "data", "tieu-chuan-luong.json");
@@ -1431,6 +1377,71 @@ app.put('/api/health-check/registrations', requirePersonnelSession, async (req, 
       registrations: result.registrations,
       updatedAt: result.updatedAt,
     });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+// Admin-only endpoint: xóa trắng toàn bộ dữ liệu thử nghiệm trong Đăng ký KSK và/hoặc Hồ sơ nhân sự (giữ nguyên danh mục Tiêu chuẩn KSK, Nhà cung cấp, Tiêu chuẩn lương)
+app.post('/api/admin/clear-demo-data', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    if (res.locals.personnelUser?.role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Chỉ quản trị viên (Admin) mới có quyền xóa toàn bộ dữ liệu.' });
+      return;
+    }
+
+    const scope = String(req.body?.scope || 'all').trim().toLowerCase();
+    const clearHealth = scope === 'all' || scope === 'health';
+    const clearRecords = scope === 'all' || scope === 'records';
+
+    const summary = {
+      scope,
+      clearedHealthRegistrations: false,
+      clearedHealthNotifications: false,
+      clearedZaloInbox: false,
+      deletedRecordsCount: 0,
+      deletedDraftsCount: 0,
+      clearedEmailLogsCount: 0,
+    };
+
+    if (clearHealth) {
+      await healthNotificationStore.saveRegistrations([]);
+      await healthNotificationStore.clearNotifications('ALL');
+      await healthNotificationStore.consumeZaloInboxItems([]);
+      summary.clearedHealthRegistrations = true;
+      summary.clearedHealthNotifications = true;
+      summary.clearedZaloInbox = true;
+    }
+
+    if (clearRecords) {
+      summary.clearedEmailLogsCount = emailLogs.length;
+      emailLogs = [];
+
+      if (firestoreConfigured()) {
+        const allRecords = await recordStore.list();
+        for (const rec of allRecords) {
+          if (rec?.id) {
+            await recordStore.delete(String(rec.id));
+            summary.deletedRecordsCount += 1;
+          }
+        }
+        const allDrafts = await draftStore.list();
+        for (const draft of allDrafts) {
+          if (draft?.id) {
+            await draftStore.delete(String(draft.id));
+            summary.deletedDraftsCount += 1;
+          }
+        }
+      } else {
+        summary.deletedRecordsCount = inMemoryPersonnelRecords.length;
+        inMemoryPersonnelRecords = [];
+        summary.deletedDraftsCount = inMemoryDrafts.size;
+        inMemoryDrafts.clear();
+      }
+    }
+
+    res.json({ success: true, summary });
   } catch (error) {
     res.status(500).json({ success: false, error: (error as Error).message });
   }

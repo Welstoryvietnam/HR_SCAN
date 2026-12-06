@@ -14,7 +14,9 @@ import {
   ChevronRight,
   Layers,
   MapPin,
+  Download,
 } from 'lucide-react';
+import ExcelJS from 'exceljs';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
 import { OrgGoogleSheetSyncModal } from './OrgGoogleSheetSyncModal';
 
@@ -62,6 +64,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
   const [destGroupId, setDestGroupId] = useState<string>('');
   const [inputNodeName, setInputNodeName] = useState<string>('');
   const [isSavingOrg, setIsSavingOrg] = useState(false);
+  const [isExportingOrg, setIsExportingOrg] = useState(false);
 
   const orgStats = useMemo(() => {
     const totalTeams = localHierarchy.length;
@@ -439,6 +442,172 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
     setModalType(null);
   };
 
+  const handleExportOrganizationExcel = async () => {
+    setIsExportingOrg(true);
+    try {
+      const source = orgSearch.trim() ? filteredHierarchy : localHierarchy;
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = 'WELV HR Workspace';
+      workbook.created = new Date();
+
+      // Sheet 1: Danh sách chi tiết Khối -> Ban -> Phòng
+      const sheet = workbook.addWorksheet('Cơ Cấu Tổ Chức', {
+        views: [{ state: 'frozen', ySplit: 3 }],
+      });
+
+      const rows: {
+        stt: number;
+        khoi: string;
+        ban: string;
+        phong: string;
+        khoiId: string;
+        banId: string;
+        phongId: string;
+      }[] = [];
+
+      let stt = 1;
+      for (const k of source) {
+        if (!k.bans || k.bans.length === 0) {
+          rows.push({ stt: stt++, khoi: k.name, ban: '', phong: '', khoiId: k.id, banId: '', phongId: '' });
+          continue;
+        }
+        for (const b of k.bans) {
+          if (!b.phongs || b.phongs.length === 0) {
+            rows.push({ stt: stt++, khoi: k.name, ban: b.name, phong: '', khoiId: k.id, banId: b.id, phongId: '' });
+            continue;
+          }
+          for (const p of b.phongs) {
+            rows.push({
+              stt: stt++,
+              khoi: k.name,
+              ban: b.name,
+              phong: p.name,
+              khoiId: k.id,
+              banId: b.id,
+              phongId: p.id,
+            });
+          }
+        }
+      }
+
+      sheet.mergeCells('A1:G1');
+      const titleCell = sheet.getCell('A1');
+      titleCell.value = 'DANH SÁCH CƠ CẤU TỔ CHỨC (KHỐI → BAN → PHÒNG / BỘ PHẬN)';
+      titleCell.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3C72' } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      sheet.getRow(1).height = 28;
+
+      sheet.mergeCells('A2:G2');
+      const metaCell = sheet.getCell('A2');
+      metaCell.value = `Ngày xuất: ${new Date().toLocaleString('vi-VN')} | Tổng: ${orgStats.totalTeams} Khối · ${orgStats.totalGroups} Ban · ${orgStats.totalParts} Phòng${orgSearch.trim() ? ` (Đang lọc theo "${orgSearch.trim()}")` : ''}`;
+      metaCell.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF334155' } };
+      metaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      metaCell.alignment = { vertical: 'middle', horizontal: 'left' };
+      sheet.getRow(2).height = 20;
+
+      const headers = ['STT', 'Khối (Team)', 'Ban (Group)', 'Phòng / Bộ phận (Part)', 'Mã Khối', 'Mã Ban', 'Mã Phòng'];
+      const headerRow = sheet.getRow(3);
+      headerRow.values = headers;
+      headerRow.height = 24;
+      headerRow.eachCell((cell) => {
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        };
+      });
+
+      rows.forEach((r, idx) => {
+        const row = sheet.addRow([r.stt, r.khoi, r.ban, r.phong, r.khoiId, r.banId, r.phongId]);
+        row.height = 20;
+        const bg = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
+        row.eachCell((cell, colNum) => {
+          cell.font = { name: 'Arial', size: 10, bold: colNum === 2 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: colNum === 1 ? 'center' : 'left',
+          };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          };
+        });
+      });
+
+      sheet.columns = [
+        { width: 8 },
+        { width: 26 },
+        { width: 28 },
+        { width: 34 },
+        { width: 18 },
+        { width: 20 },
+        { width: 22 },
+      ];
+      sheet.autoFilter = { from: 'A3', to: 'G3' };
+
+      // Sheet 2: Tổng hợp theo Khối
+      const summarySheet = workbook.addWorksheet('Tổng Hợp Theo Khối');
+      summarySheet.addRow(['STT', 'Khối (Team)', 'Số lượng Ban (Group)', 'Số lượng Phòng / Bộ phận (Part)']);
+      const sHead = summarySheet.getRow(1);
+      sHead.height = 24;
+      sHead.eachCell((cell) => {
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3C72' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+
+      let sumGroups = 0;
+      let sumParts = 0;
+      source.forEach((k, i) => {
+        const gCount = k.bans.length;
+        const pCount = k.bans.reduce((acc, b) => acc + b.phongs.length, 0);
+        sumGroups += gCount;
+        sumParts += pCount;
+        const row = summarySheet.addRow([i + 1, k.name, gCount, pCount]);
+        row.eachCell((cell, colNum) => {
+          cell.font = { name: 'Arial', size: 10 };
+          cell.alignment = { vertical: 'middle', horizontal: colNum === 2 ? 'left' : 'center' };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          };
+        });
+      });
+
+      const totalRow = summarySheet.addRow(['', 'TỔNG CỘNG', sumGroups, sumParts]);
+      totalRow.eachCell((cell, colNum) => {
+        cell.font = { name: 'Arial', size: 10, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+        cell.alignment = { vertical: 'middle', horizontal: colNum === 2 ? 'left' : 'center' };
+      });
+      summarySheet.columns = [{ width: 8 }, { width: 30 }, { width: 22 }, { width: 28 }];
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.href = url;
+      a.download = `Co_Cau_To_Chuc_WELV_${dateStamp}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setIsExportingOrg(false);
+    }
+  };
+
   const handleResetDefaultHierarchy = () => {
     if (confirm('Khôi phục toàn bộ cơ cấu tổ chức về cấu hình chuẩn ban đầu?')) {
       void saveNewHierarchy(DEFAULT_ORGANIZATION_HIERARCHY);
@@ -490,37 +659,50 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
           )}
         </div>
 
-        {/* Right: Admin Actions */}
-        {isAdmin && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsOrgGoogleSheetModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white text-emerald-800 hover:bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold transition cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Đồng Bộ Sheets</span>
-            </button>
+        {/* Right: Export & Admin Actions */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleExportOrganizationExcel()}
+            disabled={isExportingOrg}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white text-blue-700 hover:bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            title="Xuất danh sách Cơ cấu tổ chức (Khối → Ban → Phòng) ra file Excel (.xlsx)"
+          >
+            <Download className="w-3.5 h-3.5 text-blue-600" />
+            <span>{isExportingOrg ? 'Đang xuất...' : 'Xuất Excel'}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={openAddTeam}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm Khối</span>
-            </button>
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsOrgGoogleSheetModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-white text-emerald-800 hover:bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Đồng Bộ Sheets</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleResetDefaultHierarchy}
-              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 rounded-xl text-xs font-semibold transition cursor-pointer"
-              title="Khôi phục danh mục cơ cấu chuẩn ban đầu"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={openAddTeam}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm Khối</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetDefaultHierarchy}
+                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 rounded-xl text-xs font-semibold transition cursor-pointer"
+                title="Khôi phục danh mục cơ cấu chuẩn ban đầu"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Main Unified Miller Columns Container (3 Linked Columns) */}

@@ -680,52 +680,26 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     return providers[0]?.tenNhaCungCap || 'Phòng khám Đa khoa Hữu Phúc';
   };
 
+  const isLegacySampleHealthReg = (item: any): boolean => {
+    const id = String(item?.id || '').trim();
+    const cccd = String(item?.soCCCD || '').trim();
+    return (
+      (id === 'reg-1' && cccd === '001098002345') ||
+      (id === 'reg-2' && cccd === '038195004123')
+    );
+  };
+
   const [recruitmentRegs, setRecruitmentRegs] = useState<RecruitmentHealthRegItem[]>(() => {
     try {
       const cached = localStorage.getItem('hr_recruitment_health_regs');
       if (cached !== null) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((item) => !isLegacySampleHealthReg(item));
+        }
       }
     } catch {}
-    return [
-      {
-        id: 'reg-1',
-        hoVaTen: 'Nguyễn Văn An',
-        soCCCD: '001098002345',
-        ngaySinh: '1998-05-12',
-        gioiTinh: 'Nam',
-        khoi: 'FS MANAGEMENT',
-        ban: 'FS1',
-        phong: 'SEV1',
-        congViec: 'Đầu Bếp',
-        chucVu: 'Bếp Chính',
-        nhaCungCap: 'Phòng khám Đa khoa Hữu Phúc',
-        ngayDangKyKham: '2026-11-10',
-        ngayHenKham: '2026-11-15',
-        nguoiDangKy: currentUser.name || currentUser.email,
-        ghiChu: 'Đợt tuyển dụng tháng 11/2026',
-        trangThai: 'Chờ khám',
-      },
-      {
-        id: 'reg-2',
-        hoVaTen: 'Trần Thị Bình',
-        soCCCD: '038195004123',
-        ngaySinh: '2000-09-20',
-        gioiTinh: 'Nữ',
-        khoi: 'FS BUSINESS SUPPORT',
-        ban: 'PRODUCT PLANNING',
-        phong: 'CULINARY ACADEMY',
-        congViec: 'Dinh Dưỡng Viên',
-        chucVu: 'DDV I',
-        nhaCungCap: 'Phòng khám Đa khoa Huệ Linh',
-        ngayDangKyKham: '2026-11-08',
-        ngayHenKham: '2026-11-10',
-        nguoiDangKy: currentUser.name || currentUser.email,
-        ghiChu: 'Đã có kết quả xét nghiệm phân và viêm gan A, E.',
-        trangThai: 'Đã khám - Đạt',
-      },
-    ];
+    return [];
   });
 
   useEffect(() => {
@@ -738,15 +712,19 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   useEffect(() => {
     let mounted = true;
     void fetchHealthRegistrationsFromCloud().then((remote) => {
-      if (mounted && Array.isArray(remote) && remote.length > 0) {
-        setRecruitmentRegs(remote);
+      if (mounted && Array.isArray(remote)) {
+        const cleaned = remote.filter((item) => !isLegacySampleHealthReg(item));
+        setRecruitmentRegs(cleaned);
+        if (cleaned.length !== remote.length) {
+          void syncHealthRegistrationsToCloud(cleaned);
+        }
       }
     });
 
     const handleCloudSynced = (e: Event) => {
       const detail = (e as CustomEvent<RecruitmentHealthRegItem[]>).detail;
       if (Array.isArray(detail)) {
-        setRecruitmentRegs(detail);
+        setRecruitmentRegs(detail.filter((item) => !isLegacySampleHealthReg(item)));
       }
     };
 
@@ -756,6 +734,48 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       window.removeEventListener(HEALTH_REGISTRATIONS_CLOUD_EVENT, handleCloudSynced);
     };
   }, []);
+
+  const [isClearingHealthData, setIsClearingHealthData] = useState(false);
+
+  const handleClearAllHealthRegistrations = async () => {
+    if (!isAdmin) return;
+    if (
+      !window.confirm(
+        'Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu đăng ký KSK, danh sách nháp, hàng chờ Zalo và thông báo KSK?\n\n(Danh mục Tiêu chuẩn KSK theo bếp và 17 Nhà cung cấp khám vẫn được GIỮ NGUYÊN)'
+      )
+    ) {
+      return;
+    }
+    setIsClearingHealthData(true);
+    try {
+      const res = await safeFetchJson<{ success: boolean; error?: string }>('/api/admin/clear-demo-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'health' }),
+      });
+      if (!res.ok || !res.data?.success) {
+        showToast('error', res.data?.error || res.error || 'Không thể xóa dữ liệu đăng ký KSK trên máy chủ.');
+        return;
+      }
+      setRecruitmentRegs([]);
+      setDraftRecruitmentRegs([]);
+      setZaloInboxItems([]);
+      try {
+        localStorage.setItem('hr_recruitment_health_regs', JSON.stringify([]));
+        localStorage.setItem('hr_recruitment_health_drafts', JSON.stringify([]));
+        localStorage.removeItem('hr_health_check_notifications');
+        localStorage.removeItem('hr_health_pushed_notif_ids');
+        localStorage.removeItem('hr_transfer_recruitment_candidate');
+      } catch {}
+      window.dispatchEvent(new CustomEvent(HEALTH_REGISTRATIONS_CLOUD_EVENT, { detail: [] }));
+      window.dispatchEvent(new CustomEvent('hr-health-notifications-updated', { detail: [] }));
+      showToast('success', 'Đã xóa trắng toàn bộ dữ liệu đăng ký KSK (giữ nguyên Tiêu chuẩn KSK & Nhà cung cấp).');
+    } catch (err) {
+      showToast('error', `Lỗi khi xóa dữ liệu KSK: ${(err as Error).message}`);
+    } finally {
+      setIsClearingHealthData(false);
+    }
+  };
 
   const isCompletedHealthCheck = isCompletedKskStatus;
 
@@ -1545,29 +1565,12 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       const cached = localStorage.getItem('hr_recruitment_health_standards');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((s: any) => !['std-1', 'std-2', 'std-3'].includes(String(s?.id || '')));
+        }
       }
     } catch {}
-    return [
-      {
-        id: 'std-1',
-        nhomDoiTuong: 'Lao động phổ thông / Công nhân sản xuất',
-        chiTieuKhamBatBuoc: ['Khám lâm sàng tổng quát (Nội, Ngoại, Da liễu, TMH, RHM)', 'Xét nghiệm máu (Glucose, Ure, Creatinin, AST/ALT)', 'Xét nghiệm nước tiểu', 'Chụp X-Quang ngực thẳng'],
-        luuYdacBiet: 'Theo TT 14/2013/TT-BYT. Đánh giá sức khỏe loại I, II, III.',
-      },
-      {
-        id: 'std-2',
-        nhomDoiTuong: 'Nhân viên Bếp ăn / Canteen / Chế biến thực phẩm',
-        chiTieuKhamBatBuoc: ['Khám lâm sàng tổng quát', 'Xét nghiệm phân (Nuôi cấy tả, lỵ, thương hàn)', 'Xét nghiệm viêm gan A', 'Xét nghiệm viêm gan E', 'Soi phân tìm ký sinh trùng'],
-        luuYdacBiet: 'Bắt buộc đối với nhân viên trực tiếp tiếp xúc thực phẩm theo quy định ATTP.',
-      },
-      {
-        id: 'std-3',
-        nhomDoiTuong: 'Lái xe / Vận hành thiết bị nâng hạ',
-        chiTieuKhamBatBuoc: ['Khám lâm sàng tổng quát', 'Xét nghiệm ma túy (4-panel)', 'Xét nghiệm nồng độ cồn', 'Đo thị lực & Điện tâm đồ (ECG)'],
-        luuYdacBiet: 'Sàng lọc nghiêm ngặt chất kích thích và các bệnh lý tim mạch.',
-      },
-    ];
+    return [];
   });
 
   useEffect(() => {
@@ -3030,6 +3033,18 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <Upload className="w-3.5 h-3.5" />
               <span>2. Upload ảnh CCCD trực tiếp (Hiện tại)</span>
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleClearAllHealthRegistrations}
+                disabled={isClearingHealthData}
+                className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+                title="Xóa toàn bộ hồ sơ đăng ký KSK thử nghiệm (giữ nguyên Tiêu chuẩn KSK & Nhà cung cấp)"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isClearingHealthData ? 'Đang xóa...' : 'Xóa toàn bộ dữ liệu đăng ký KSK'}</span>
+              </button>
+            )}
           </div>
 
           {/* Lựa chọn 1: Lấy kết quả từ nhóm Zalo */}

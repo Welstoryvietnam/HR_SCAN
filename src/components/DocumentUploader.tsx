@@ -357,20 +357,25 @@ export function DocumentUploader({
 
   // Load KSK recruitment candidates when component mounts or when modal opens
   const loadRecruitmentCandidates = () => {
+    const isLegacySampleReg = (item: any) => {
+      const id = String(item?.id || '').trim();
+      const cccd = String(item?.soCCCD || '').trim();
+      return (id === 'reg-1' && cccd === '001098002345') || (id === 'reg-2' && cccd === '038195004123');
+    };
     try {
       const cached = localStorage.getItem('hr_recruitment_health_regs');
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed)) {
-          setRecruitmentList(parsed);
+          setRecruitmentList(parsed.filter((item) => !isLegacySampleReg(item)));
         }
       }
     } catch {
       // ignore storage errors
     }
     void fetchHealthRegistrationsFromCloud().then((remote) => {
-      if (Array.isArray(remote) && remote.length > 0) {
-        setRecruitmentList(remote);
+      if (Array.isArray(remote)) {
+        setRecruitmentList(remote.filter((item) => !isLegacySampleReg(item)));
       }
     });
   };
