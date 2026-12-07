@@ -18,6 +18,7 @@ import {
 import { safeFetchJson } from '../utils/apiHelper';
 import {
   notifyNewHealthCheckRegistrations,
+  publishAppNotification,
   syncHealthRegistrationsToCloud,
   fetchHealthRegistrationsFromCloud,
   HEALTH_REGISTRATIONS_CLOUD_EVENT,
@@ -1657,6 +1658,21 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     setRecruitmentRegs(normalizedDrafts);
     void syncHealthRegistrationsToCloud(normalizedDrafts);
     const completedTotal = normalizedDrafts.filter((r) => isCompletedHealthCheck(r.trangThai)).length;
+    const completedNames = normalizedDrafts
+      .filter((r) => isCompletedHealthCheck(r.trangThai))
+      .slice(0, 3)
+      .map((r) => r.hoVaTen)
+      .filter(Boolean);
+    void publishAppNotification({
+      moduleId: 'ksk_theo_doi',
+      category: 'health',
+      title: `Cập nhật kết quả KSK (${completedTotal} hồ sơ đã khám)`,
+      message: `${currentUser.name || currentUser.email} vừa lưu kết quả khám sức khỏe Bước 2${completedNames.length > 0 ? `: ${completedNames.join(', ')}${completedTotal > completedNames.length ? ` (+${completedTotal - completedNames.length})` : ''}` : ''}.`,
+      link: { tab: 'health', subTab: 'tuyen_dung_ket_qua' },
+      currentUser,
+      candidateNames: completedNames,
+      candidateCount: completedTotal,
+    });
     showToast(
       'success',
       `Đã lưu kết quả khám và đồng bộ ${completedTotal} ứng viên đã thực hiện khám (Đạt & Không đạt) sang Bước 3!`
@@ -1744,6 +1760,15 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     });
 
     void syncHealthRegistrationsToCloud(confirmedRegs);
+    void publishAppNotification({
+      moduleId: 'ksk_tiep_nhan_sau_kham',
+      category: 'health',
+      title: `Chốt tiếp nhận sau KSK (${lockedCount} hồ sơ)`,
+      message: `${confirmedBy} vừa xác nhận phương án tiếp nhận sau KSK Bước 3 cho ${lockedCount} ứng viên.`,
+      link: { tab: 'health', subTab: 'tuyen_dung_ket_qua' },
+      currentUser,
+      candidateCount: lockedCount,
+    });
     showToast(
       'success',
       `Đã lưu lựa chọn Bước 3 lên Cloud Firestore (${lockedCount} hồ sơ đã khóa Trạng thái & Ngày khám tại Bước 2)!`

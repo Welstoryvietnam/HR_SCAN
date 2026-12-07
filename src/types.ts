@@ -361,12 +361,22 @@ export interface EmailLogItem {
   status: 'Thành công' | 'Thất bại';
 }
 
-export interface HealthCheckNotificationItem {
+export type NotificationCategory = 'health' | 'records' | 'cnb' | 'intake' | 'admin';
+
+export interface NotificationLinkTarget {
+  tab: string;
+  subTab?: string;
+}
+
+export interface AppNotificationItem {
   id: string;
+  moduleId?: string;
+  category?: NotificationCategory;
   title: string;
   message: string;
-  candidateNames: string[];
-  candidateCount: number;
+  link?: NotificationLinkTarget;
+  candidateNames?: string[];
+  candidateCount?: number;
   phong?: string;
   nhaCungCap?: string;
   ngayHenKham?: string;
@@ -374,8 +384,10 @@ export interface HealthCheckNotificationItem {
   createdByEmail?: string;
   createdAt: string;
   readBy: string[];
-  targetRole: 'nhan_vien_y_te' | 'all';
+  targetRole?: 'nhan_vien_y_te' | 'all';
 }
+
+export type HealthCheckNotificationItem = AppNotificationItem;
 
 export type BenefitApprovalStatus = 'cho_duyet' | 'du_dieu_kien' | 'da_chi_tra' | 'tu_choi';
 

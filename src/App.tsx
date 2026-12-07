@@ -890,6 +890,12 @@ export default function App() {
           setActiveTab('health');
           setHealthSubTab('tuyen_dung_theo_doi');
         }}
+        onNavigate={(tab, subTab) => {
+          setActiveTab(tab as AppTab);
+          if (tab === 'health' && subTab) {
+            setHealthSubTab(subTab as HealthSubTab);
+          }
+        }}
       />
 
       {/* Floating Notifications */}

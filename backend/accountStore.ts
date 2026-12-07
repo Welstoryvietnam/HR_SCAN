@@ -164,12 +164,22 @@ export class PermissionStore {
 }
 export const permissionStore=new PermissionStore();
 
-export interface HealthNotificationRecord {
+export type NotificationCategory = 'health' | 'records' | 'cnb' | 'intake' | 'admin';
+
+export interface NotificationLinkTarget {
+  tab: string;
+  subTab?: string;
+}
+
+export interface AppNotificationRecord {
   id: string;
+  moduleId: string;
+  category?: NotificationCategory;
   title: string;
   message: string;
-  candidateNames: string[];
-  candidateCount: number;
+  link?: NotificationLinkTarget;
+  candidateNames?: string[];
+  candidateCount?: number;
   phong?: string;
   nhaCungCap?: string;
   ngayHenKham?: string;
@@ -177,33 +187,46 @@ export interface HealthNotificationRecord {
   createdByEmail?: string;
   createdAt: string;
   readBy: string[];
-  targetRole: 'nhan_vien_y_te' | 'all';
+  targetRole?: 'nhan_vien_y_te' | 'all';
 }
+
+export type HealthNotificationRecord = AppNotificationRecord;
 
 export class HealthNotificationStore {
   private notifStore = new FirestoreRecordStore('hrm_health_notifications', v => v);
   private regStore = new FirestoreRecordStore('hrm_health_registrations', v => v);
-  private memoryNotifs: HealthNotificationRecord[] = [];
+  private memoryNotifs: AppNotificationRecord[] = [];
   private memoryRegs: any[] | null = null;
   private memoryRegsUpdatedAt = '';
   private memoryZaloInbox: any[] = [];
   private memoryZaloInboxUpdatedAt = '';
 
+  private normalizeNotification(item: any): AppNotificationRecord {
+    const moduleId = String(item?.moduleId || 'ksk_dang_ky');
+    return {
+      ...item,
+      moduleId,
+      readBy: Array.isArray(item?.readBy) ? item.readBy : [],
+      candidateNames: Array.isArray(item?.candidateNames) ? item.candidateNames : [],
+    };
+  }
+
   async loadNotifications(): Promise<{
     provider: 'firestore' | 'local';
-    notifications: HealthNotificationRecord[];
+    notifications: AppNotificationRecord[];
     updatedAt: string;
   }> {
     if (!firestoreConfigured()) {
       return {
         provider: 'local',
-        notifications: this.memoryNotifs,
+        notifications: this.memoryNotifs.map(n => this.normalizeNotification(n)),
         updatedAt: new Date().toISOString(),
       };
     }
     try {
       const doc = await this.notifStore.get('default');
-      const list = Array.isArray(doc.record?.items) ? (doc.record.items as HealthNotificationRecord[]) : [];
+      const rawList = Array.isArray(doc.record?.items) ? doc.record.items : [];
+      const list = rawList.map(n => this.normalizeNotification(n));
       this.memoryNotifs = list;
       return {
         provider: 'firestore',
@@ -214,7 +237,7 @@ export class HealthNotificationStore {
       if (e instanceof StorageError && e.status === 404) {
         return {
           provider: 'firestore',
-          notifications: this.memoryNotifs,
+          notifications: this.memoryNotifs.map(n => this.normalizeNotification(n)),
           updatedAt: new Date().toISOString(),
         };
       }
@@ -222,8 +245,8 @@ export class HealthNotificationStore {
     }
   }
 
-  private async persistNotifications(items: HealthNotificationRecord[]) {
-    const trimmed = items.slice(0, 60);
+  private async persistNotifications(items: AppNotificationRecord[]) {
+    const trimmed = items.slice(0, 200).map(n => this.normalizeNotification(n));
     this.memoryNotifs = trimmed;
     const record = {
       id: 'default',

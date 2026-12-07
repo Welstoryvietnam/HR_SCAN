@@ -1,5 +1,10 @@
 import express from "express";
 import {accountStore,permissionStore,healthNotificationStore,verifyPassword,createAccountRouter,type Account} from './backend/accountStore.js';
+import {
+  buildModuleNotification,
+  filterNotificationsForAccount,
+  type NotificationActor,
+} from './backend/notificationService.js';
 import { STAFF_SEED_ACCOUNTS } from './backend/staffSeedAccounts.js';
 import { syncOnboardingEmployeesToBenefits } from './backend/benefitsSync.js';
 import { healthStandardsStore } from './backend/healthStandardsStore.js';
@@ -1229,6 +1234,16 @@ app.put('/api/admin/permissions', async (req, res) => {
       roleMatrix: req.body?.roleMatrix || {},
       accountCustomPerms: req.body?.accountCustomPerms || {},
     });
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'quan_tri_he_thong',
+      {
+        title: 'Cập nhật ma trận phân quyền hệ thống',
+        message: `${actor.name || 'Quản trị viên'} vừa cập nhật cấu hình phân quyền RBAC trên hệ thống.`,
+      },
+      req,
+      res
+    );
     res.json({
       success: true,
       provider: result.provider,
@@ -1243,18 +1258,192 @@ app.put('/api/admin/permissions', async (req, res) => {
   }
 });
 
-// Đồng bộ thông báo khám sức khỏe & danh sách đăng ký KSK trên Cloud Firestore
-app.get('/api/health-check/notifications', requirePersonnelSession, async (_req, res) => {
+function resolveActorFromRequest(req: express.Request, res?: express.Response): NotificationActor {
+  const sessionUser = res?.locals?.personnelUser;
+  const token = req.headers.authorization?.replace(/^Bearer /, '') || '';
+  const tokenUser = token ? readSession(token) : null;
+  const emailHeader = String(req.headers['x-user-email'] || '').trim().toLowerCase();
+  const lookupEmail = String(sessionUser?.email || tokenUser?.email || emailHeader || '').trim().toLowerCase();
+  const account = userAccounts.find(
+    (item) =>
+      (sessionUser?.id && item.id === sessionUser.id) ||
+      (tokenUser?.id && item.id === tokenUser.id) ||
+      (lookupEmail && item.email.toLowerCase() === lookupEmail)
+  );
+  if (account) {
+    return {
+      id: account.id,
+      email: account.email.toLowerCase(),
+      name: account.fullName || account.username || account.email,
+      role: account.role,
+      hrmRole: account.hrmRole,
+    };
+  }
+  return {
+    id: sessionUser?.id || tokenUser?.id,
+    email: lookupEmail || undefined,
+    name: lookupEmail || 'Hệ thống',
+    role: sessionUser?.role || tokenUser?.role,
+  };
+}
+
+async function publishNotification(
+  moduleId: string,
+  payload: {
+    id?: string;
+    title: string;
+    message: string;
+    link?: { tab: string; subTab?: string };
+    candidateNames?: string[];
+    candidateCount?: number;
+    phong?: string;
+    nhaCungCap?: string;
+    ngayHenKham?: string;
+  },
+  req?: express.Request,
+  res?: express.Response
+) {
+  try {
+    const actor = req ? resolveActorFromRequest(req, res) : { name: 'Hệ thống' };
+    const notification = buildModuleNotification({
+      ...payload,
+      moduleId,
+      actor,
+    });
+    return await healthNotificationStore.addNotification(notification);
+  } catch (err) {
+    console.warn('[Notification] Failed to publish notification:', (err as Error)?.message || err);
+    return null;
+  }
+}
+
+async function loadFilteredNotificationsForRequest(req: express.Request, res: express.Response) {
+  const actor = resolveActorFromRequest(req, res);
+  const fullAccount =
+    userAccounts.find(
+      (a) =>
+        (actor.id && a.id === actor.id) ||
+        (actor.email && a.email.toLowerCase() === actor.email.toLowerCase())
+    ) || actor;
+
+  const [notifRes, regRes, permRes] = await Promise.all([
+    healthNotificationStore.loadNotifications(),
+    healthNotificationStore.loadRegistrations(),
+    permissionStore.load().catch(() => ({ data: null })),
+  ]);
+
+  const filtered = filterNotificationsForAccount(
+    notifRes.notifications,
+    fullAccount,
+    permRes?.data || null
+  );
+
+  return { notifRes, regRes, filtered };
+}
+
+// Đồng bộ thông báo toàn hệ thống (lọc theo quyền RBAC) & danh sách đăng ký KSK trên Cloud Firestore
+app.get('/api/notifications', requirePersonnelSession, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    const [notifRes, regRes] = await Promise.all([
-      healthNotificationStore.loadNotifications(),
-      healthNotificationStore.loadRegistrations(),
-    ]);
+    const { notifRes, regRes, filtered } = await loadFilteredNotificationsForRequest(req, res);
     res.json({
       success: true,
       provider: notifRes.provider,
-      notifications: notifRes.notifications,
+      notifications: filtered,
+      updatedAt: notifRes.updatedAt,
+      registrationsUpdatedAt: regRes.updatedAt,
+      registrationsCount: Array.isArray(regRes.registrations) ? regRes.registrations.length : null,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.post('/api/notifications', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = req.body || {};
+    const moduleId = String(body.moduleId || 'ksk_dang_ky').trim();
+    const actor = resolveActorFromRequest(req, res);
+    const notification = buildModuleNotification({
+      id: body.id ? String(body.id) : undefined,
+      moduleId,
+      category: body.category,
+      title: String(body.title || 'Thông báo hệ thống'),
+      message: String(body.message || ''),
+      link: body.link,
+      actor: {
+        ...actor,
+        name: body.createdBy ? String(body.createdBy).trim() : actor.name,
+        email: body.createdByEmail ? String(body.createdByEmail).trim().toLowerCase() : actor.email,
+      },
+      candidateNames: Array.isArray(body.candidateNames) ? body.candidateNames : undefined,
+      candidateCount: typeof body.candidateCount === 'number' ? body.candidateCount : undefined,
+      phong: body.phong ? String(body.phong).trim() : undefined,
+      nhaCungCap: body.nhaCungCap ? String(body.nhaCungCap).trim() : undefined,
+      ngayHenKham: body.ngayHenKham ? String(body.ngayHenKham).trim() : undefined,
+    });
+
+    const result = await healthNotificationStore.addNotification(notification);
+    if (Array.isArray(body.registrations)) {
+      await healthNotificationStore.saveRegistrations(body.registrations);
+    }
+
+    const { filtered } = await loadFilteredNotificationsForRequest(req, res);
+    res.json({
+      success: true,
+      provider: result.provider,
+      notification,
+      notifications: filtered,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.post('/api/notifications/read', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const sessionUser = res.locals.personnelUser;
+    const userKey = String(req.body?.userKey || sessionUser?.email || sessionUser?.id || '').toLowerCase();
+    const idOrAll = String(req.body?.id || 'ALL');
+    const result = await healthNotificationStore.markAsRead(idOrAll, userKey);
+    const { filtered } = await loadFilteredNotificationsForRequest(req, res);
+    res.json({
+      success: true,
+      provider: result.provider,
+      notifications: filtered,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.delete('/api/notifications', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const idOrAll = req.query.id ? String(req.query.id) : 'ALL';
+    const result = await healthNotificationStore.clearNotifications(idOrAll);
+    const { filtered } = await loadFilteredNotificationsForRequest(req, res);
+    res.json({
+      success: true,
+      provider: result.provider,
+      notifications: filtered,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+// Alias tương thích cho các client gọi đường dẫn KSK cũ
+app.get('/api/health-check/notifications', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const { notifRes, regRes, filtered } = await loadFilteredNotificationsForRequest(req, res);
+    res.json({
+      success: true,
+      provider: notifRes.provider,
+      notifications: filtered,
       updatedAt: notifRes.updatedAt,
       registrationsUpdatedAt: regRes.updatedAt,
       registrationsCount: Array.isArray(regRes.registrations) ? regRes.registrations.length : null,
@@ -1267,20 +1456,22 @@ app.get('/api/health-check/notifications', requirePersonnelSession, async (_req,
 app.post('/api/health-check/notifications', requirePersonnelSession, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    const sessionUser = res.locals.personnelUser;
+    const actor = resolveActorFromRequest(req, res);
     const body = req.body || {};
     const candidateNames: string[] = Array.isArray(body.candidateNames)
       ? body.candidateNames.map((n: any) => String(n || '').trim()).filter(Boolean)
       : [];
     const candidateCount = Number(body.candidateCount) || candidateNames.length || 1;
-    const createdBy = String(body.createdBy || sessionUser?.email || 'Nhân sự Tuyển dụng').trim();
-    const createdByEmail = String(body.createdByEmail || sessionUser?.email || '').trim().toLowerCase();
+    const createdBy = String(body.createdBy || actor.name || 'Nhân sự Tuyển dụng').trim();
+    const createdByEmail = String(body.createdByEmail || actor.email || '').trim().toLowerCase();
     const phong = body.phong ? String(body.phong).trim() : undefined;
     const nhaCungCap = body.nhaCungCap ? String(body.nhaCungCap).trim() : undefined;
     const ngayHenKham = body.ngayHenKham ? String(body.ngayHenKham).trim() : undefined;
 
-    const notification = {
-      id: body.id ? String(body.id) : `notif_ksk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    const notification = buildModuleNotification({
+      id: body.id ? String(body.id) : undefined,
+      moduleId: String(body.moduleId || 'ksk_dang_ky'),
+      category: body.category,
       title:
         body.title ||
         (candidateCount === 1 && candidateNames[0]
@@ -1291,28 +1482,26 @@ app.post('/api/health-check/notifications', requirePersonnelSession, async (req,
         `${createdBy} vừa đăng ký khám sức khỏe cho ${
           candidateNames.length > 0 ? candidateNames.slice(0, 3).join(', ') + (candidateNames.length > 3 ? ` (+${candidateNames.length - 3})` : '') : `${candidateCount} ứng viên`
         }${phong ? ` — Bộ phận: ${phong}` : ''}${ngayHenKham ? ` — Ngày hẹn khám: ${ngayHenKham}` : ''}.`,
+      link: body.link,
+      actor: { ...actor, name: createdBy, email: createdByEmail || actor.email },
       candidateNames,
       candidateCount,
       phong,
       nhaCungCap,
       ngayHenKham,
-      createdBy,
-      createdByEmail,
-      createdAt: new Date().toISOString(),
-      readBy: [],
-      targetRole: 'nhan_vien_y_te' as const,
-    };
+    });
 
     const result = await healthNotificationStore.addNotification(notification);
     if (Array.isArray(body.registrations)) {
       await healthNotificationStore.saveRegistrations(body.registrations);
     }
 
+    const { filtered } = await loadFilteredNotificationsForRequest(req, res);
     res.json({
       success: true,
       provider: result.provider,
       notification,
-      notifications: result.notifications,
+      notifications: filtered,
     });
   } catch (error) {
     res.status(500).json({ success: false, error: (error as Error).message });
@@ -1326,10 +1515,11 @@ app.post('/api/health-check/notifications/read', requirePersonnelSession, async 
     const userKey = String(req.body?.userKey || sessionUser?.email || sessionUser?.id || '').toLowerCase();
     const idOrAll = String(req.body?.id || 'ALL');
     const result = await healthNotificationStore.markAsRead(idOrAll, userKey);
+    const { filtered } = await loadFilteredNotificationsForRequest(req, res);
     res.json({
       success: true,
       provider: result.provider,
-      notifications: result.notifications,
+      notifications: filtered,
     });
   } catch (error) {
     res.status(500).json({ success: false, error: (error as Error).message });
@@ -1341,10 +1531,11 @@ app.delete('/api/health-check/notifications', requirePersonnelSession, async (re
     res.setHeader('Cache-Control', 'no-store');
     const idOrAll = req.query.id ? String(req.query.id) : 'ALL';
     const result = await healthNotificationStore.clearNotifications(idOrAll);
+    const { filtered } = await loadFilteredNotificationsForRequest(req, res);
     res.json({
       success: true,
       provider: result.provider,
-      notifications: result.notifications,
+      notifications: filtered,
     });
   } catch (error) {
     res.status(500).json({ success: false, error: (error as Error).message });
@@ -1948,6 +2139,17 @@ app.post("/api/admin/users", (req, res) => {
       adminEmails.add(cleanEmail);
     }
 
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'quan_tri_he_thong',
+      {
+        title: `Cấp tài khoản mới: ${newAccount.fullName}`,
+        message: `${actor.name || 'Quản trị viên'} vừa tạo tài khoản "${newAccount.username}" (${newAccount.email}).`,
+      },
+      req,
+      res
+    );
+
     // Gửi email thông báo cấp tài khoản qua MailApp
     const emailSubject = `[HR Document AI] Bạn đã được cấp tài khoản hệ thống`;
     const emailHtml = `
@@ -2053,6 +2255,17 @@ app.put("/api/admin/users/:id", (req, res) => {
       account.status = status;
     }
 
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'quan_tri_he_thong',
+      {
+        title: `Cập nhật tài khoản: ${account.username}`,
+        message: `${actor.name || 'Quản trị viên'} vừa cập nhật thông tin/trạng thái tài khoản ${account.fullName} (${account.status === 'locked' ? 'Đã khóa' : 'Đang hoạt động'}).`,
+      },
+      req,
+      res
+    );
+
     res.json({
       success: true,
       message: `Cập nhật tài khoản "${account.username}" thành công.`,
@@ -2087,6 +2300,17 @@ app.delete("/api/admin/users/:id", (req, res) => {
     if (account.role === "admin") {
       adminEmails.delete(account.email.toLowerCase());
     }
+
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'quan_tri_he_thong',
+      {
+        title: `Đã xóa tài khoản: ${account.username}`,
+        message: `${actor.name || 'Quản trị viên'} vừa xóa tài khoản ${account.fullName} (${account.email}).`,
+      },
+      req,
+      res
+    );
 
     res.json({
       success: true,
@@ -2606,6 +2830,16 @@ app.post("/api/sheets/tieu-chuan-luong", (req, res) => {
     }
 
     persistTieuChuanLuong();
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'quan_tri_tieu_chuan_luong',
+      {
+        title: `${existingIndex >= 0 ? 'Cập nhật' : 'Thêm mới'} tiêu chuẩn lương: ${normalizedItem.chucVu}`,
+        message: `${actor.name || 'Quản trị viên'} vừa ${existingIndex >= 0 ? 'cập nhật' : 'thêm mới'} định mức lương cho "${normalizedItem.congViec} - ${normalizedItem.chucVu}".`,
+      },
+      req,
+      res
+    );
     res.json({ success: true, data: normalizedItem, list: tieuChuanLuong });
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
@@ -2690,6 +2924,16 @@ app.post("/api/sheets/tieu-chuan-luong/batch", (req, res) => {
     }
 
     persistTieuChuanLuong();
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'quan_tri_tieu_chuan_luong',
+      {
+        title: `Đồng bộ ${sanitizedItems.length} tiêu chuẩn lương`,
+        message: `${actor.name || 'Quản trị viên'} vừa đồng bộ hàng loạt ${sanitizedItems.length} tiêu chuẩn lương (chế độ: ${mode === 'replace' ? 'Thay thế toàn bộ' : 'Gộp/Cập nhật'}).`,
+      },
+      req,
+      res
+    );
     res.json({
       success: true,
       message: `Đã lưu thành công ${sanitizedItems.length} tiêu chuẩn lương vào hệ thống (chế độ: ${mode === 'replace' ? 'Lưu toàn bộ' : 'Gộp/Cập nhật'}).`,
@@ -2709,8 +2953,19 @@ app.delete("/api/sheets/tieu-chuan-luong/:id", (req, res) => {
   }
 
   const { id } = req.params;
+  const targetSalary = tieuChuanLuong.find((t) => t.id === id);
   tieuChuanLuong = tieuChuanLuong.filter((t) => t.id !== id);
   persistTieuChuanLuong();
+  const actor = resolveActorFromRequest(req, res);
+  void publishNotification(
+    'quan_tri_tieu_chuan_luong',
+    {
+      title: `Xóa tiêu chuẩn lương${targetSalary?.chucVu ? `: ${targetSalary.chucVu}` : ''}`,
+      message: `${actor.name || 'Quản trị viên'} vừa xóa một dòng tiêu chuẩn lương${targetSalary ? ` (${targetSalary.congViec} - ${targetSalary.chucVu})` : ''}.`,
+    },
+    req,
+    res
+  );
   res.json({ success: true, list: tieuChuanLuong });
 });
 
@@ -2805,6 +3060,16 @@ app.post("/api/organization-hierarchy", (req, res) => {
 
   organizationHierarchy = hierarchy;
   syncTieuChuanKskWithOrgHierarchy();
+  const actor = resolveActorFromRequest(req, res);
+  void publishNotification(
+    'quan_tri_co_cau_to_chuc',
+    {
+      title: 'Cập nhật Cơ cấu tổ chức',
+      message: `${actor.name || 'Quản trị viên'} vừa cập nhật sơ đồ Khối / Ban / Phòng (${hierarchy.length} khối).`,
+    },
+    req,
+    res
+  );
   res.json({ success: true, data: organizationHierarchy, tieuChuanKksList: tieuChuanKhamSucKhoe });
 });
 
@@ -2910,6 +3175,17 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
       };
       tieuChuanKhamSucKhoe[existingIdx] = updated;
       const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
+      const actor = resolveActorFromRequest(req, res);
+      void publishNotification(
+        'ksk_tieu_chuan',
+        {
+          title: `Cập nhật tiêu chuẩn KSK ${scope === 'recruitment' ? 'Tuyển dụng' : 'Định kỳ'}: ${phong}`,
+          message: `${actor.name || 'Hệ thống'} vừa cập nhật tiêu chuẩn khám (${scope === 'recruitment' ? 'Tuyển dụng' : 'Định kỳ'}) cho phòng/bếp "${phong}".`,
+          link: { tab: 'health', subTab: scope === 'recruitment' ? 'tuyen_dung_tieu_chuan' : 'dinh_ky' },
+        },
+        req,
+        res
+      );
       return res.json({
         success: true,
         provider: saved.provider,
@@ -2945,6 +3221,17 @@ app.post("/api/sheets/tieu-chuan-ksk", async (req, res) => {
 
     tieuChuanKhamSucKhoe.push(created);
     const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'ksk_tieu_chuan',
+      {
+        title: `Thêm tiêu chuẩn KSK mới: ${phong}`,
+        message: `${actor.name || 'Hệ thống'} vừa thêm tiêu chuẩn KSK cho phòng/bếp "${phong}".`,
+        link: { tab: 'health', subTab: scope === 'recruitment' ? 'tuyen_dung_tieu_chuan' : 'dinh_ky' },
+      },
+      req,
+      res
+    );
 
     res.json({
       success: true,
@@ -2974,6 +3261,17 @@ app.delete("/api/sheets/tieu-chuan-ksk/:id", async (req, res) => {
       .map((item, idx) => ({ ...item, stt: idx + 1 }));
 
     const saved = await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'ksk_tieu_chuan',
+      {
+        title: `Xóa tiêu chuẩn KSK: ${target.phong}`,
+        message: `${actor.name || 'Hệ thống'} vừa xóa tiêu chuẩn KSK của phòng/bếp "${target.phong}".`,
+        link: { tab: 'health', subTab: 'dinh_ky' },
+      },
+      req,
+      res
+    );
 
     res.json({
       success: true,
@@ -3024,6 +3322,17 @@ app.put("/api/health-check/providers", async (req, res) => {
       return res.status(400).json({ error: "Danh sách nhà cung cấp không hợp lệ." });
     }
     const saved = await healthStandardsStore.saveProviders(items);
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'ksk_tieu_chuan',
+      {
+        title: 'Cập nhật danh sách Nhà cung cấp KSK',
+        message: `${actor.name || 'Hệ thống'} vừa cập nhật danh mục Nhà cung cấp khám sức khỏe (${saved.items.length} đơn vị).`,
+        link: { tab: 'health', subTab: 'nha_cung_cap' },
+      },
+      req,
+      res
+    );
     res.json({
       success: true,
       provider: saved.provider,
@@ -3653,6 +3962,17 @@ app.post("/api/sheets/danh-sach-nhan-su", async (req, res) => {
       if (req.body.draftId) inMemoryDrafts.delete(req.body.draftId);
     }
 
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'ho_so_nhan_su',
+      {
+        title: `Hồ sơ nhân sự mới: ${newRecord.hoVaTen}`,
+        message: `${actor.name || userEmail} vừa lưu hồ sơ nhân viên ${newRecord.hoVaTen}${newRecord.phong ? ` — Bộ phận: ${newRecord.phong}` : ''}${newRecord.chucVu ? ` (${newRecord.chucVu})` : ''}.`,
+      },
+      req,
+      res
+    );
+
     res.json({
       success: true,
       message: firestoreConfigured() ? "Đã lưu hồ sơ vào Firestore." : "Đã lưu hồ sơ (Bộ nhớ tạm).",
@@ -3687,6 +4007,18 @@ app.post("/api/sheets/danh-sach-nhan-su/batch", async (req, res) => {
       inMemoryPersonnelRecords.unshift(...savedRecords);
       if (req.body.draftId) inMemoryDrafts.delete(req.body.draftId);
     }
+
+    const actor = resolveActorFromRequest(req, res);
+    const previewNames = savedRecords.slice(0, 3).map((r: any) => r.hoVaTen).filter(Boolean).join(', ');
+    void publishNotification(
+      'ho_so_nhan_su',
+      {
+        title: `Tiếp nhận hàng loạt ${savedRecords.length} hồ sơ nhân sự`,
+        message: `${actor.name || userEmail} vừa lưu ${savedRecords.length} hồ sơ nhân viên mới${previewNames ? `: ${previewNames}${savedRecords.length > 3 ? ` (+${savedRecords.length - 3})` : ''}` : ''}.`,
+      },
+      req,
+      res
+    );
 
     res.json({
       success: true,
@@ -3798,6 +4130,17 @@ app.put("/api/sheets/danh-sach-nhan-su/:id", async (req, res) => {
       if (idx >= 0) inMemoryPersonnelRecords[idx] = updatedRecord;
     }
 
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'ho_so_nhan_su',
+      {
+        title: `Cập nhật hồ sơ nhân sự: ${updatedRecord.hoVaTen}`,
+        message: `${actor.name || userEmail} vừa chỉnh sửa hồ sơ nhân viên ${updatedRecord.hoVaTen}.`,
+      },
+      req,
+      res
+    );
+
     res.json({
       success: true,
       message: `Đã cập nhật thành công hồ sơ của ${updatedRecord.hoVaTen}.`,
@@ -3823,6 +4166,16 @@ app.delete("/api/sheets/danh-sach-nhan-su/:id", async (req, res) => {
     } else {
       inMemoryPersonnelRecords = inMemoryPersonnelRecords.filter(r => r.id !== id);
     }
+    const actor = resolveActorFromRequest(req, res);
+    void publishNotification(
+      'ho_so_nhan_su',
+      {
+        title: 'Đã xóa một hồ sơ nhân sự',
+        message: `${actor.name || userEmail} vừa xóa hồ sơ nhân sự (ID: ${id}).`,
+      },
+      req,
+      res
+    );
     res.json({success:true});
   } catch (error) {
     res.status(error instanceof StorageError ? error.status : 503).json({success:false,error:error instanceof StorageError ? error.message : "Không xóa được hồ sơ. Vui lòng thử lại."});

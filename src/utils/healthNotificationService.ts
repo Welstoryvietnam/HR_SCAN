@@ -1,4 +1,10 @@
-import type { HealthCheckNotificationItem, UserProfile } from '../types';
+import type {
+  AppNotificationItem,
+  HealthCheckNotificationItem,
+  NotificationCategory,
+  NotificationLinkTarget,
+  UserProfile,
+} from '../types';
 import { safeFetchJson } from './apiHelper';
 
 export const HEALTH_NOTIFICATIONS_STORAGE_KEY = 'hr_health_check_notifications';
@@ -126,8 +132,8 @@ export function triggerBrowserPushNotification(
   try {
     const notif = new Notification(item.title, {
       body: item.message,
-      icon: '/assets/aistudio/______________Vietnam_CMYK__439d9ecc.png',
-      badge: '/assets/aistudio/______________Vietnam_CMYK__439d9ecc.png',
+      icon: '/assets/welstory-w-logo.png',
+      badge: '/assets/welstory-w-logo.png',
       tag: item.id,
     });
     notif.onclick = () => {
@@ -143,6 +149,66 @@ export function triggerBrowserPushNotification(
   } catch {
     return false;
   }
+}
+
+export async function publishAppNotification(params: {
+  moduleId: string;
+  title: string;
+  message: string;
+  category?: NotificationCategory;
+  link?: NotificationLinkTarget;
+  currentUser?: UserProfile | null;
+  candidateNames?: string[];
+  candidateCount?: number;
+  phong?: string;
+  nhaCungCap?: string;
+  ngayHenKham?: string;
+  registrations?: any[];
+}): Promise<AppNotificationItem | null> {
+  const createdBy =
+    params.currentUser?.name ||
+    params.currentUser?.employeeCode ||
+    params.currentUser?.email ||
+    'Hệ thống';
+
+  const localNotif: AppNotificationItem = {
+    id: `notif_${params.moduleId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    moduleId: params.moduleId,
+    category: params.category,
+    title: params.title,
+    message: params.message,
+    link: params.link,
+    candidateNames: params.candidateNames,
+    candidateCount: params.candidateCount,
+    phong: params.phong,
+    nhaCungCap: params.nhaCungCap,
+    ngayHenKham: params.ngayHenKham,
+    createdBy,
+    createdByEmail: params.currentUser?.email,
+    createdAt: new Date().toISOString(),
+    readBy: [],
+  };
+
+  const res = await safeFetchJson<{
+    success: boolean;
+    provider?: 'firestore' | 'local';
+    notification?: AppNotificationItem;
+    notifications?: AppNotificationItem[];
+  }>('/api/notifications', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...localNotif,
+      registrations: params.registrations,
+    }),
+  });
+
+  if (res.ok && res.data?.success && Array.isArray(res.data.notifications)) {
+    saveStoredHealthNotifications(res.data.notifications);
+    return res.data.notification || localNotif;
+  }
+
+  return localNotif;
 }
 
 export async function notifyNewHealthCheckRegistrations(
@@ -162,8 +228,9 @@ export async function notifyNewHealthCheckRegistrations(
   const first = candidates[0];
   const createdBy = currentUser.name || currentUser.employeeCode || currentUser.email || 'Tuyển dụng';
 
-  const localNotif: HealthCheckNotificationItem = {
-    id: `notif_ksk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+  return publishAppNotification({
+    moduleId: 'ksk_dang_ky',
+    category: 'health',
     title:
       candidateCount === 1 && candidateNames[0]
         ? `Ứng viên mới đăng ký KSK: ${candidateNames[0]}`
@@ -176,44 +243,15 @@ export async function notifyNewHealthCheckRegistrations(
     }${first?.phong ? ` — Bộ phận: ${first.phong}` : ''}${
       first?.ngayHenKham ? ` — Ngày hẹn khám: ${first.ngayHenKham}` : ''
     }.`,
+    link: { tab: 'health', subTab: 'tuyen_dung_theo_doi' },
+    currentUser,
     candidateNames,
     candidateCount,
     phong: first?.phong,
     nhaCungCap: first?.nhaCungCap,
     ngayHenKham: first?.ngayHenKham,
-    createdBy,
-    createdByEmail: currentUser.email,
-    createdAt: new Date().toISOString(),
-    readBy: [],
-    targetRole: 'nhan_vien_y_te',
-  };
-
-  // Lưu ngay vào localStorage để phản hồi tức thì
-  const currentLocal = getStoredHealthNotifications();
-  const nextLocal = [localNotif, ...currentLocal.filter(n => n.id !== localNotif.id)];
-  saveStoredHealthNotifications(nextLocal);
-
-  // Đồng bộ lên Cloud Firestore để Nhân viên y tế trên thiết bị/môi trường khác nhận tức thì
-  const res = await safeFetchJson<{
-    success: boolean;
-    provider?: 'firestore' | 'local';
-    notification?: HealthCheckNotificationItem;
-    notifications?: HealthCheckNotificationItem[];
-  }>('/api/health-check/notifications', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...localNotif,
-      registrations: allRegistrations,
-    }),
+    registrations: allRegistrations,
   });
-
-  if (res.ok && res.data?.success && Array.isArray(res.data.notifications)) {
-    saveStoredHealthNotifications(res.data.notifications);
-    return res.data.notification || localNotif;
-  }
-
-  return localNotif;
 }
 
 export async function syncHealthRegistrationsToCloud(registrations: any[]): Promise<void> {

@@ -43,6 +43,28 @@ interface HeaderProps {
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
   onNavigateToHealthTracking?: () => void;
+  onNavigate?: (tab: string, subTab?: string) => void;
+}
+
+const MODULE_BADGE_MAP: Record<string, { label: string; badgeCls: string; iconBg: string }> = {
+  ksk_dang_ky: { label: 'KSK Đăng ký', badgeCls: 'bg-teal-100 text-teal-800', iconBg: 'bg-teal-600' },
+  ksk_theo_doi: { label: 'KSK Theo dõi', badgeCls: 'bg-teal-100 text-teal-800', iconBg: 'bg-teal-600' },
+  ksk_tiep_nhan_sau_kham: { label: 'Sau KSK', badgeCls: 'bg-teal-100 text-teal-800', iconBg: 'bg-teal-600' },
+  ksk_tieu_chuan: { label: 'Tiêu chuẩn KSK', badgeCls: 'bg-emerald-100 text-emerald-800', iconBg: 'bg-emerald-600' },
+  ksk_dashboard: { label: 'Dashboard KSK', badgeCls: 'bg-teal-100 text-teal-800', iconBg: 'bg-teal-600' },
+  ho_so_nhan_su: { label: 'Hồ sơ nhân sự', badgeCls: 'bg-blue-100 text-blue-800', iconBg: 'bg-blue-600' },
+  ho_so_luong_cnb: { label: 'Lương & C&B', badgeCls: 'bg-amber-100 text-amber-800', iconBg: 'bg-amber-600' },
+  quan_tri_tieu_chuan_luong: { label: 'Tiêu chuẩn lương', badgeCls: 'bg-amber-100 text-amber-800', iconBg: 'bg-amber-600' },
+  quan_tri_co_cau_to_chuc: { label: 'Cơ cấu tổ chức', badgeCls: 'bg-indigo-100 text-indigo-800', iconBg: 'bg-indigo-600' },
+  quan_tri_he_thong: { label: 'Quản trị hệ thống', badgeCls: 'bg-purple-100 text-purple-800', iconBg: 'bg-purple-600' },
+  sop_intake: { label: 'Tiếp nhận NV', badgeCls: 'bg-sky-100 text-sky-800', iconBg: 'bg-sky-600' },
+  sop_org_assign: { label: 'Tiếp nhận NV', badgeCls: 'bg-sky-100 text-sky-800', iconBg: 'bg-sky-600' },
+  sop_salary_assign: { label: 'Tiếp nhận NV', badgeCls: 'bg-sky-100 text-sky-800', iconBg: 'bg-sky-600' },
+};
+
+function getNotificationBadge(item: HealthCheckNotificationItem) {
+  const modId = String(item.moduleId || 'ksk_dang_ky');
+  return MODULE_BADGE_MAP[modId] || { label: 'Hệ thống', badgeCls: 'bg-slate-100 text-slate-700', iconBg: 'bg-teal-600' };
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -51,13 +73,13 @@ export const Header: React.FC<HeaderProps> = ({
   sidebarCollapsed,
   onToggleSidebar,
   onNavigateToHealthTracking,
+  onNavigate,
 }) => {
   const { language, t } = useLanguage();
   const isAdmin = currentUser.role === 'admin';
   const isMedicalStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_y_te';
   const isTrainingStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_dao_tao';
   const isTimekeepingStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_cham_cong';
-  const shouldReceiveMedicalPush = isMedicalStaff || isAdmin;
 
   const [notifications, setNotifications] = useState<HealthCheckNotificationItem[]>(() =>
     getStoredHealthNotifications()
@@ -79,6 +101,19 @@ export const Header: React.FC<HeaderProps> = ({
   );
   const unreadCount = unreadNotifications.length;
 
+  const navigateToNotification = useCallback(
+    (item: HealthCheckNotificationItem) => {
+      if (item.link?.tab && onNavigate) {
+        onNavigate(item.link.tab, item.link.subTab);
+        return;
+      }
+      if (String(item.moduleId || '').startsWith('ksk_') || !item.moduleId) {
+        onNavigateToHealthTracking?.();
+      }
+    },
+    [onNavigate, onNavigateToHealthTracking]
+  );
+
   const syncNotificationsFromCloud = useCallback(
     async (silent = true) => {
       if (!silent) setSyncingNotifs(true);
@@ -88,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
           provider?: 'firestore' | 'local';
           notifications?: HealthCheckNotificationItem[];
           registrationsUpdatedAt?: string;
-        }>('/api/health-check/notifications', { method: 'GET' });
+        }>('/api/notifications', { method: 'GET' });
 
         if (res.ok && res.data?.success && Array.isArray(res.data.notifications)) {
           const remoteList = res.data.notifications;
@@ -105,8 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
             void fetchHealthRegistrationsFromCloud();
           }
 
-          // Kiểm tra thông báo mới chưa từng bắn Web Push cho Nhân viên y tế / Admin
-          const pushedIds = getPushedNotificationIds();
+          // Kiểm tra thông báo mới thuộc phân quyền của user chưa từng bắn Web Push
           if (!initialSyncDoneRef.current) {
             // Lần tải đầu tiên: ghi nhận các thông báo cũ hơn 2 phút để không bắn lại hàng loạt
             const twoMinsAgo = Date.now() - 2 * 60 * 1000;
@@ -126,14 +160,14 @@ export const Header: React.FC<HeaderProps> = ({
               !isNotificationReadByUser(item, currentUser)
           );
 
-          if (newlyArrived.length > 0 && shouldReceiveMedicalPush) {
+          if (newlyArrived.length > 0) {
             const latest = newlyArrived[0];
             for (const item of newlyArrived) {
               markNotificationIdPushed(item.id);
             }
             setLivePopupAlert(latest);
             triggerBrowserPushNotification(latest, () => {
-              onNavigateToHealthTracking?.();
+              navigateToNotification(latest);
             });
           }
 
@@ -146,7 +180,7 @@ export const Header: React.FC<HeaderProps> = ({
         if (!silent) setSyncingNotifs(false);
       }
     },
-    [currentUser, shouldReceiveMedicalPush, onNavigateToHealthTracking]
+    [currentUser, navigateToNotification]
   );
 
   // Đồng bộ định kỳ mỗi 8 giây với Cloud Firestore và khi người dùng quay lại tab
@@ -234,33 +268,30 @@ export const Header: React.FC<HeaderProps> = ({
       setPushPermission(perm);
     }
     const testNotif: HealthCheckNotificationItem = {
-      id: `notif_ksk_test_${Date.now()}`,
-      title: 'Thông báo thử nghiệm: Ứng viên đăng ký KSK mới',
+      id: `notif_test_${Date.now()}`,
+      moduleId: 'ho_so_nhan_su',
+      category: 'records',
+      title: 'Thông báo thử nghiệm: Hệ thống phân quyền thông minh',
       message: `${
         currentUser.name || currentUser.email
-      } vừa kiểm tra tính năng Thông báo đẩy Y tế — Đồng bộ qua Cloud Firestore.`,
-      candidateNames: ['Nguyễn Văn Mẫu (Test KSK)'],
-      candidateCount: 1,
-      phong: 'BẾP TRUNG TÂM',
-      nhaCungCap: 'Phòng khám Đa khoa Hữu Phúc',
-      ngayHenKham: new Date().toISOString().slice(0, 10),
+      } vừa kiểm tra Thông báo đẩy theo phân quyền — Đồng bộ qua Cloud Firestore.`,
+      link: { tab: 'records' },
       createdBy: currentUser.name || currentUser.email,
       createdByEmail: currentUser.email,
       createdAt: new Date().toISOString(),
       readBy: [],
-      targetRole: 'nhan_vien_y_te',
     };
 
     markNotificationIdPushed(testNotif.id);
     triggerBrowserPushNotification(testNotif, () => {
-      onNavigateToHealthTracking?.();
+      navigateToNotification(testNotif);
     });
     setLivePopupAlert(testNotif);
 
     const res = await safeFetchJson<{
       success: boolean;
       notifications?: HealthCheckNotificationItem[];
-    }>('/api/health-check/notifications', {
+    }>('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(testNotif),
@@ -288,7 +319,7 @@ export const Header: React.FC<HeaderProps> = ({
     setNotifications(optimistic);
     saveStoredHealthNotifications(optimistic);
 
-    await safeFetchJson('/api/health-check/notifications/read', {
+    await safeFetchJson('/api/notifications/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: idOrAll, userKey }),
@@ -298,17 +329,19 @@ export const Header: React.FC<HeaderProps> = ({
   const handleClearAllNotifications = async () => {
     setNotifications([]);
     saveStoredHealthNotifications([]);
-    await safeFetchJson('/api/health-check/notifications?id=ALL', {
+    await safeFetchJson('/api/notifications?id=ALL', {
       method: 'DELETE',
     });
   };
 
   const handleClickNotificationItem = async (item: HealthCheckNotificationItem) => {
     await handleMarkAsRead(item.id);
-    void fetchHealthRegistrationsFromCloud();
+    if (String(item.moduleId || '').startsWith('ksk_')) {
+      void fetchHealthRegistrationsFromCloud();
+    }
     setBellOpen(false);
     setLivePopupAlert(null);
-    onNavigateToHealthTracking?.();
+    navigateToNotification(item);
   };
 
   const formatTimeAgo = (iso: string) => {
@@ -342,8 +375,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 text-[10px] font-bold uppercase tracking-wider">
-                  <Stethoscope className="w-3 h-3" /> {t('header.newMedicalAlert')}
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${getNotificationBadge(livePopupAlert).badgeCls}`}>
+                  <BellRing className="w-3 h-3" /> {getNotificationBadge(livePopupAlert).label}
                 </span>
                 <button
                   type="button"
@@ -365,7 +398,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => void handleClickNotificationItem(livePopupAlert)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold rounded-lg shadow-2xs transition cursor-pointer"
                 >
-                  <span>{t('header.openTrackingNow')}</span>
+                  <span>Xem chi tiết</span>
                   <ExternalLink className="w-3 h-3" />
                 </button>
                 <button
@@ -397,19 +430,14 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           <img
-            src="/assets/aistudio/______________Vietnam_CMYK__439d9ecc.png"
+            src="/assets/welstory-w-logo.png"
             alt="Welstory Vietnam"
             className="h-8 w-auto shrink-0 object-contain"
           />
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
-                HR Workspace
-              </h1>
-              <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                WELV
-              </span>
-            </div>
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight whitespace-nowrap">
+              HR Workspace
+            </h1>
           </div>
         </div>
 
@@ -456,7 +484,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <div className="flex items-center gap-2">
                       <BellRing className="w-4 h-4 text-teal-200" />
                       <h3 className="text-xs sm:text-sm font-bold">
-                        {t('header.healthNotifTitle')}
+                        Thông báo hệ thống
                       </h3>
                     </div>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold">
@@ -465,7 +493,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-teal-100 mt-1">
-                    {t('header.healthNotifDesc')}
+                    Tự động hiển thị các thông báo thuộc phân quyền của bạn
                   </p>
                 </div>
 
@@ -564,6 +592,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ) : (
                     notifications.map(item => {
                       const isRead = isNotificationReadByUser(item, currentUser);
+                      const modBadge = getNotificationBadge(item);
                       return (
                         <div
                           key={item.id}
@@ -575,13 +604,25 @@ export const Header: React.FC<HeaderProps> = ({
                           <div
                             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                               !isRead
-                                ? 'bg-teal-600 text-white shadow-2xs'
+                                ? `${modBadge.iconBg} text-white shadow-2xs`
                                 : 'bg-slate-100 text-slate-500'
                             }`}
                           >
-                            <Stethoscope className="w-4 h-4" />
+                            {String(item.moduleId || '').startsWith('ksk_') ? (
+                              <Stethoscope className="w-4 h-4" />
+                            ) : (
+                              <BellRing className="w-4 h-4" />
+                            )}
                           </div>
                           <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${modBadge.badgeCls}`}>
+                                {modBadge.label}
+                              </span>
+                              {!isRead && (
+                                <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                              )}
+                            </div>
                             <div className="flex items-start justify-between gap-2">
                               <p
                                 className={`text-xs leading-snug ${
@@ -590,9 +631,6 @@ export const Header: React.FC<HeaderProps> = ({
                               >
                                 {item.title}
                               </p>
-                              {!isRead && (
-                                <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1" />
-                              )}
                             </div>
 
                             <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
