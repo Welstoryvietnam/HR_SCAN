@@ -39,7 +39,6 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       'results',
       'progress',
       'reports',
-      'ai_assistant',
       'audit_logs',
       'settings'
     ],
@@ -57,8 +56,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       canViewAuditLogs: true,
       canManageSettings: true,
       canResetSystem: true,
-      canExportReports: true,
-      canUseAiAssistant: true
+      canExportReports: true
     },
     badgeColor: {
       bg: 'bg-red-50',
@@ -86,8 +84,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       'attendance',
       'results',
       'progress',
-      'reports',
-      'ai_assistant'
+      'reports'
     ],
     permissions: {
       canCreateProgram: true,
@@ -103,8 +100,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       canViewAuditLogs: false,
       canManageSettings: false,
       canResetSystem: false,
-      canExportReports: true,
-      canUseAiAssistant: true
+      canExportReports: true
     },
     badgeColor: {
       bg: 'bg-blue-50',
@@ -128,8 +124,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       'trainees',
       'results',
       'progress',
-      'reports',
-      'ai_assistant'
+      'reports'
     ],
     permissions: {
       canCreateProgram: false,
@@ -146,7 +141,6 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       canManageSettings: false,
       canResetSystem: false,
       canExportReports: true,
-      canUseAiAssistant: true,
       isDepartmentScoped: true
     },
     badgeColor: {
@@ -171,8 +165,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       'schedule',
       'attendance',
       'results',
-      'trainees',
-      'ai_assistant'
+      'trainees'
     ],
     permissions: {
       canCreateProgram: false,
@@ -188,8 +181,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       canViewAuditLogs: false,
       canManageSettings: false,
       canResetSystem: false,
-      canExportReports: false,
-      canUseAiAssistant: true
+      canExportReports: false
     },
     badgeColor: {
       bg: 'bg-emerald-50',
@@ -212,8 +204,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       'programs',
       'schedule',
       'progress',
-      'results',
-      'ai_assistant'
+      'results'
     ],
     permissions: {
       canCreateProgram: false,
@@ -230,7 +221,6 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       canManageSettings: false,
       canResetSystem: false,
       canExportReports: false,
-      canUseAiAssistant: true,
       isTraineeSelfScoped: true
     },
     badgeColor: {
@@ -254,8 +244,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       'programs',
       'progress',
       'reports',
-      'audit_logs',
-      'ai_assistant'
+      'audit_logs'
     ],
     permissions: {
       canCreateProgram: false,
@@ -271,8 +260,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
       canViewAuditLogs: true,
       canManageSettings: false,
       canResetSystem: false,
-      canExportReports: true,
-      canUseAiAssistant: true
+      canExportReports: true
     },
     badgeColor: {
       bg: 'bg-indigo-50',
@@ -362,12 +350,6 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     key: 'canExportReports',
     label: 'Xuất báo cáo & File Excel',
     description: 'Tải về bảng điểm, tiến độ và báo cáo phân tích toàn diện',
-    category: 'reports_analytics'
-  },
-  {
-    key: 'canUseAiAssistant',
-    label: 'Sử dụng Trợ lý AI',
-    description: 'Tương tác trợ lý AI phân tích học viên nguy cơ, tóm tắt khóa học',
     category: 'reports_analytics'
   },
 
@@ -526,7 +508,6 @@ export const getTabNameVi = (tab: NavTab): string => {
     results: 'Kết Quả & Bảng Điểm',
     progress: 'Tiến Độ Đào Tạo',
     reports: 'Báo Cáo Thống Kê',
-    ai_assistant: 'Trợ Lý AI Đào Tạo',
     audit_logs: 'Nhật Ký Hoạt Động',
     settings: 'Cài Đặt Hệ Thống'
   };

@@ -4052,7 +4052,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       return (
                         <tr
                           key={room.id}
-                          onClick={() => handleOpenDetailModal(room)}
+                          onClick={() => handleOpenEditModal(room)}
                           className="hover:bg-blue-50/60 transition cursor-pointer group"
                         >
                           <td className="py-2.5 px-2.5 text-center font-mono font-bold text-slate-500 border-r border-slate-100 sticky left-0 bg-white group-hover:bg-blue-50/90 z-10 tabular-nums">
@@ -5771,7 +5771,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                   return (
                     <tr
                       key={room.id}
-                      onClick={() => handleOpenDetailModal(room)}
+                      onClick={() => handleOpenEditModal(room)}
                       className="hover:bg-blue-50/60 transition cursor-pointer group"
                     >
                       <td className="py-2.5 px-2.5 text-center font-mono font-bold text-slate-500 border-r border-slate-100 sticky left-0 bg-white group-hover:bg-blue-50/90 z-10 tabular-nums">
@@ -5902,7 +5902,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
             return (
               <div
                 key={room.id}
-                onClick={() => handleOpenDetailModal(room)}
+                onClick={() => handleOpenEditModal(room)}
                 className="bg-white rounded-xl border border-slate-200 hover:border-[#1a73e8] p-4 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2">

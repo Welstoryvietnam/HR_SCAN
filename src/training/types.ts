@@ -18,7 +18,6 @@ export type NavTab =
   | 'results'
   | 'progress'
   | 'reports'
-  | 'ai_assistant'
   | 'audit_logs'
   | 'settings';
 
@@ -298,7 +297,6 @@ export interface RolePermissions {
   canManageSettings: boolean;
   canResetSystem: boolean;
   canExportReports: boolean;
-  canUseAiAssistant: boolean;
   isDepartmentScoped?: boolean;
   isTraineeSelfScoped?: boolean;
 }

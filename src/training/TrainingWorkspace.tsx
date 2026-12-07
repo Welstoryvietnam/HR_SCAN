@@ -11,7 +11,6 @@ import {
   Award,
   TrendingUp,
   FileBarChart,
-  Bot,
   ShieldCheck,
   Settings,
   Search,
@@ -39,7 +38,6 @@ import { AttendanceView } from './components/AttendanceView';
 import { ResultsView } from './components/ResultsView';
 import { ProgressView } from './components/ProgressView';
 import { ReportsView } from './components/ReportsView';
-import { AiAssistantView } from './components/AiAssistantView';
 import { AuditLogsView } from './components/AuditLogsView';
 import { SettingsView } from './components/SettingsView';
 
@@ -60,7 +58,6 @@ const ALL_NAV_ITEMS: { id: NavTab; labelKey: TranslationKey; icon: React.Compone
   { id: 'results', labelKey: 'training.tab.results', icon: Award },
   { id: 'progress', labelKey: 'training.tab.progress', icon: TrendingUp },
   { id: 'reports', labelKey: 'training.tab.reports', icon: FileBarChart },
-  { id: 'ai_assistant', labelKey: 'training.tab.ai_assistant', icon: Bot, highlight: true },
   { id: 'audit_logs', labelKey: 'training.tab.audit_logs', icon: ShieldCheck },
   { id: 'settings', labelKey: 'training.tab.settings', icon: Settings },
 ];
@@ -198,7 +195,6 @@ const TrainingWorkspaceInner: React.FC<{ hrRecords?: NhanSuRecord[] }> = ({ hrRe
             {activeTab === 'results' && <ResultsView />}
             {activeTab === 'progress' && <ProgressView />}
             {activeTab === 'reports' && <ReportsView />}
-            {activeTab === 'ai_assistant' && <AiAssistantView />}
             {activeTab === 'audit_logs' && <AuditLogsView />}
             {activeTab === 'settings' && <SettingsView />}
           </>
