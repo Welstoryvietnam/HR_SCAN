@@ -193,6 +193,8 @@ export const DEFAULT_ORGANIZATION_HIERARCHY: KhoiNode[] = [
           { id: 'p_ls_electric', name: 'LS ELECTRIC' },
           { id: 'p_namuga', name: 'NAMUGA' },
           { id: 'p_newflex', name: 'NEWFLEX' },
+          { id: 'p_optrontec_vina', name: 'OPTRONTEC VINA' },
+          { id: 'p_optrontec_vina_3', name: 'OPTRONTEC VINA 3' },
           { id: 'p_qh_cammsys', name: 'QH_CAMMSYS' },
           { id: 'p_qh_namuga', name: 'QH_NAMUGA' },
           { id: 'p_qh_newflex', name: 'QH_NEWFLEX' },

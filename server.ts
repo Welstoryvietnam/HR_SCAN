@@ -8,6 +8,7 @@ import {
 import { STAFF_SEED_ACCOUNTS } from './backend/staffSeedAccounts.js';
 import { syncOnboardingEmployeesToBenefits } from './backend/benefitsSync.js';
 import { healthStandardsStore } from './backend/healthStandardsStore.js';
+import { organizationStore } from './backend/organizationStore.js';
 import { createHrmRouter } from './backend/hrm.js';
 import path from "path";
 import fs from "fs";
@@ -3043,34 +3044,56 @@ function syncTieuChuanKskWithOrgHierarchy() {
   tieuChuanKhamSucKhoe = newList;
 }
 
-app.get("/api/organization-hierarchy", (req, res) => {
-  res.json({ success: true, data: organizationHierarchy });
+app.get("/api/organization-hierarchy", async (_req, res) => {
+  try {
+    const loaded = await organizationStore.loadHierarchy(DEFAULT_ORGANIZATION_HIERARCHY);
+    organizationHierarchy = loaded.items;
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, provider: loaded.provider, data: organizationHierarchy });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
 });
 
-app.post("/api/organization-hierarchy", (req, res) => {
-  const userEmail = ((req.headers["x-user-email"] as string) || "").toLowerCase().trim();
-  if (!adminEmails.has(userEmail)) {
-    return res.status(403).json({ error: "Chỉ Quản trị viên (Admin) mới có quyền chỉnh sửa cơ cấu tổ chức." });
-  }
+app.post("/api/organization-hierarchy", async (req, res) => {
+  try {
+    const userEmail = ((req.headers["x-user-email"] as string) || "").toLowerCase().trim();
+    const actor = resolveActorFromRequest(req, res);
+    if (actor.role !== 'admin' && !adminEmails.has(userEmail)) {
+      return res.status(403).json({ error: "Chỉ Quản trị viên (Admin) mới có quyền chỉnh sửa cơ cấu tổ chức." });
+    }
 
-  const { hierarchy } = req.body;
-  if (!Array.isArray(hierarchy)) {
-    return res.status(400).json({ error: "Cơ cấu tổ chức phải là một mảng dữ liệu hợp lệ." });
-  }
+    const { hierarchy } = req.body;
+    if (!Array.isArray(hierarchy)) {
+      return res.status(400).json({ error: "Cơ cấu tổ chức phải là một mảng dữ liệu hợp lệ." });
+    }
 
-  organizationHierarchy = hierarchy;
-  syncTieuChuanKskWithOrgHierarchy();
-  const actor = resolveActorFromRequest(req, res);
-  void publishNotification(
-    'quan_tri_co_cau_to_chuc',
-    {
-      title: 'Cập nhật Cơ cấu tổ chức',
-      message: `${actor.name || 'Quản trị viên'} vừa cập nhật sơ đồ Khối / Ban / Phòng (${hierarchy.length} khối).`,
-    },
-    req,
-    res
-  );
-  res.json({ success: true, data: organizationHierarchy, tieuChuanKksList: tieuChuanKhamSucKhoe });
+    const savedOrg = await organizationStore.saveHierarchy(hierarchy);
+    organizationHierarchy = savedOrg.items;
+
+    const loadedStandards = await healthStandardsStore.loadStandards(masterHealthStandards);
+    tieuChuanKhamSucKhoe = loadedStandards.items;
+    syncTieuChuanKskWithOrgHierarchy();
+    await healthStandardsStore.saveStandards(tieuChuanKhamSucKhoe);
+
+    void publishNotification(
+      'quan_tri_co_cau_to_chuc',
+      {
+        title: 'Cập nhật Cơ cấu tổ chức',
+        message: `${actor.name || 'Quản trị viên'} vừa cập nhật sơ đồ Khối / Ban / Phòng (${hierarchy.length} khối).`,
+      },
+      req,
+      res
+    );
+    res.json({
+      success: true,
+      provider: savedOrg.provider,
+      data: organizationHierarchy,
+      tieuChuanKksList: tieuChuanKhamSucKhoe,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
 });
 
 // SHEET: "Tiêu chuẩn" - QUẢN LÝ TIÊU CHUẨN KHÁM SỨC KHỎE ĐỊNH KỲ & TUYỂN DỤNG (Lưu bền vững Cloud Firestore + File đĩa)
