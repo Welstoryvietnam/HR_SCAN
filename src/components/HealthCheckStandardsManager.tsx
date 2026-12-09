@@ -36,11 +36,14 @@ import {
 } from '../utils/recruitmentHealthExport';
 import {
   isCompletedKskStatus,
+  isStep3Pushed,
+  canPushToStep3,
   isStep3ConfirmedLocked,
   isStep2LockedForUser,
   getStep3ChoiceShortLabel,
   applyStep2ItemPatch,
   applyStep2SaveResults,
+  applyStep2PushToStep3,
   applyStep3ToggleChoice,
   applyStep3ConfirmSave,
 } from '../utils/healthCheckStepLock';
@@ -132,6 +135,9 @@ export interface RecruitmentHealthRegItem {
   step3Confirmed?: boolean;
   step3ConfirmedAt?: string;
   step3ConfirmedBy?: string;
+  step3Pushed?: boolean;
+  step3PushedAt?: string;
+  step3PushedBy?: string;
 }
 
 export { isStep3ConfirmedLocked, isStep2LockedForUser };
@@ -807,11 +813,15 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     return false;
   };
 
-  const completedHealthCheckRegs = useMemo(() => {
+  const step3AllPushedRegs = useMemo(() => {
     return recruitmentRegs.filter(
-      (r) => isCompletedHealthCheck(r.trangThai) && !isAlreadySavedInHrRecords(r)
+      (r) => isCompletedHealthCheck(r.trangThai) && isStep3Pushed(r)
     );
-  }, [recruitmentRegs, savedEmployeeKeys]);
+  }, [recruitmentRegs]);
+
+  const completedHealthCheckRegs = useMemo(() => {
+    return step3AllPushedRegs.filter((r) => !isAlreadySavedInHrRecords(r));
+  }, [step3AllPushedRegs, savedEmployeeKeys]);
 
   useEffect(() => {
     onCountsChange?.({
@@ -1702,6 +1712,10 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   const [trackingStartDate, setTrackingStartDate] = useState('');
   const [trackingEndDate, setTrackingEndDate] = useState('');
   const [trackingStatusFilter, setTrackingStatusFilter] = useState('ALL');
+  const [trackingPushFilter, setTrackingPushFilter] = useState<
+    'ALL' | 'CHUA_DAY' | 'DA_DAY' | 'DA_THANH_NV' | 'KHONG_NHAN_VIEC'
+  >('ALL');
+  const [selectedStep2PushIds, setSelectedStep2PushIds] = useState<string[]>([]);
 
   const [trackingDraftRegs, setTrackingDraftRegs] = useState<RecruitmentHealthRegItem[]>(() => recruitmentRegs);
   useEffect(() => {
@@ -1713,6 +1727,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   const [step3StatusFilter, setStep3StatusFilter] = useState<'ALL' | 'DAT' | 'KHONG_DAT'>('ALL');
   const [step3DecisionFilter, setStep3DecisionFilter] = useState<
     'ALL' | 'chuyen_nhan_vien_moi' | 'khong_nhan_viec' | 'chuyen_dia_diem' | 'chua_chon'
+  >('ALL');
+  const [step3HrStatusFilter, setStep3HrStatusFilter] = useState<
+    'ALL' | 'CHUA_LUU_HS' | 'DA_THANH_NV_MOI'
   >('ALL');
 
   const handleSaveStep2TrackingResults = () => {
@@ -1726,24 +1743,66 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     setRecruitmentRegs(normalizedDrafts);
     void syncHealthRegistrationsToCloud(normalizedDrafts);
     const completedTotal = normalizedDrafts.filter((r) => isCompletedHealthCheck(r.trangThai)).length;
-    const completedNames = normalizedDrafts
-      .filter((r) => isCompletedHealthCheck(r.trangThai))
+    showToast(
+      'success',
+      `Đã lưu kết quả khám tại Bước 2 (${completedTotal} hồ sơ đã khám). Để đẩy sang Bước 3, hãy tick chọn ứng viên đã xác nhận và nhấn "Xác nhận & Đẩy sang Bước 3".`
+    );
+  };
+
+  const handleToggleStep2PushSelect = (id: string) => {
+    setSelectedStep2PushIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handlePushSelectedToStep3 = () => {
+    const normalizedDrafts = applyStep2SaveResults(
+      recruitmentRegs,
+      trackingDraftRegs,
+      isAdmin
+    );
+    const pushedBy = currentUser.name || currentUser.email;
+    const {
+      nextList,
+      pushedCount,
+      skippedAlreadyPushedCount,
+      skippedIncompleteCount,
+    } = applyStep2PushToStep3(normalizedDrafts, selectedStep2PushIds, pushedBy);
+
+    if (pushedCount === 0) {
+      if (skippedAlreadyPushedCount > 0) {
+        showToast('error', 'Các ứng viên được chọn đã được đẩy sang Bước 3 trước đó, không thể đẩy lại.');
+      } else if (skippedIncompleteCount > 0) {
+        showToast('error', 'Chỉ đẩy được ứng viên đã có kết quả khám (Đạt hoặc Không đạt).');
+      } else {
+        showToast('error', 'Vui lòng tick chọn ít nhất 1 ứng viên đã có kết quả khám để đẩy sang Bước 3.');
+      }
+      return;
+    }
+
+    const pushedNames = nextList
+      .filter((r) => selectedStep2PushIds.includes(r.id) && isStep3Pushed(r))
       .slice(0, 3)
       .map((r) => r.hoVaTen)
       .filter(Boolean);
+
+    setTrackingDraftRegs(nextList);
+    setRecruitmentRegs(nextList);
+    setSelectedStep2PushIds([]);
+    void syncHealthRegistrationsToCloud(nextList);
     void publishAppNotification({
       moduleId: 'ksk_theo_doi',
       category: 'health',
-      title: `Cập nhật kết quả KSK (${completedTotal} hồ sơ đã khám)`,
-      message: `${currentUser.name || currentUser.email} vừa lưu kết quả khám sức khỏe Bước 2${completedNames.length > 0 ? `: ${completedNames.join(', ')}${completedTotal > completedNames.length ? ` (+${completedTotal - completedNames.length})` : ''}` : ''}.`,
+      title: `Xác nhận & đẩy ${pushedCount} hồ sơ KSK sang Bước 3`,
+      message: `${pushedBy} vừa xác nhận kết quả KSK và đẩy ${pushedCount} ứng viên sang Bước 3${pushedNames.length > 0 ? `: ${pushedNames.join(', ')}${pushedCount > pushedNames.length ? ` (+${pushedCount - pushedNames.length})` : ''}` : ''}.`,
       link: { tab: 'health', subTab: 'tuyen_dung_ket_qua' },
       currentUser,
-      candidateNames: completedNames,
-      candidateCount: completedTotal,
+      candidateNames: pushedNames,
+      candidateCount: pushedCount,
     });
     showToast(
       'success',
-      `Đã lưu kết quả khám và đồng bộ ${completedTotal} ứng viên đã thực hiện khám (Đạt & Không đạt) sang Bước 3!`
+      `Đã xác nhận & đẩy ${pushedCount} ứng viên sang Bước 3! Dữ liệu vẫn được giữ đầy đủ tại Bước 2 và không thể đẩy lại.`
     );
   };
 
@@ -1846,7 +1905,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   // completedHealthCheckRegs đã được tính phía trên (đã loại bỏ hồ sơ đã hoàn tất lưu vào Hồ sơ nhân sự)
 
   const filteredStep3Regs = useMemo(() => {
-    return completedHealthCheckRegs.filter((reg) => {
+    return step3AllPushedRegs.filter((reg) => {
       if (step3Search.trim()) {
         const q = step3Search.toLowerCase().trim();
         const matchName = (reg.hoVaTen || '').toLowerCase().includes(q);
@@ -1868,9 +1927,15 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           return false;
         }
       }
+
+      if (step3HrStatusFilter !== 'ALL') {
+        const hrSaved = isAlreadySavedInHrRecords(reg);
+        if (step3HrStatusFilter === 'CHUA_LUU_HS' && hrSaved) return false;
+        if (step3HrStatusFilter === 'DA_THANH_NV_MOI' && !hrSaved) return false;
+      }
       return true;
     });
-  }, [completedHealthCheckRegs, step3Search, step3StatusFilter, step3DecisionFilter]);
+  }, [step3AllPushedRegs, step3Search, step3StatusFilter, step3DecisionFilter, step3HrStatusFilter, savedEmployeeKeys]);
 
   const trackingPeriodRegs = useMemo(() => {
     return trackingDraftRegs.filter((reg) => {
@@ -1896,7 +1961,19 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   }, [trackingDraftRegs, trackingSearch, trackingMonth, trackingStartDate, trackingEndDate]);
 
   const filteredTrackingRegs = useMemo(() => {
-    const base = trackingPeriodRegs;
+    const base = trackingPeriodRegs.filter((reg) => {
+      if (trackingPushFilter === 'ALL') return true;
+      const persisted = recruitmentRegs.find((item) => item.id === reg.id) || reg;
+      const pushed = isStep3Pushed(persisted);
+      const hrSaved = isAlreadySavedInHrRecords(persisted);
+      if (trackingPushFilter === 'CHUA_DAY') return !pushed;
+      if (trackingPushFilter === 'DA_DAY') return pushed;
+      if (trackingPushFilter === 'DA_THANH_NV') return hrSaved;
+      if (trackingPushFilter === 'KHONG_NHAN_VIEC') {
+        return persisted.luaChonSauKham === 'khong_nhan_viec' || persisted.trangThaiNhanViec === 'Không nhận việc';
+      }
+      return true;
+    });
     if (trackingStatusFilter === 'ALL') return base;
     return base.filter((reg) => {
       const st = reg.trangThai || 'Chờ Khám';
@@ -1914,13 +1991,18 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       }
       return st === trackingStatusFilter;
     });
-  }, [trackingPeriodRegs, trackingStatusFilter]);
+  }, [trackingPeriodRegs, trackingStatusFilter, trackingPushFilter, recruitmentRegs, savedEmployeeKeys]);
 
   const handleExportTrackingExcel = async (kind: RecruitmentExportKind) => {
     try {
-      const count = await exportRecruitmentHealthExcel(filteredTrackingRegs, kind);
+      const count = await exportRecruitmentHealthExcel(
+        filteredTrackingRegs,
+        kind,
+        isAlreadySavedInHrRecords
+      );
       if (count === 0) {
         const emptyLabels: Record<RecruitmentExportKind, string> = {
+          tong_danh_sach_theo_doi: 'Không có dữ liệu trong danh sách Theo dõi KSK hiện tại.',
           da_kham_nhan_viec: 'Không có ứng viên nào thuộc nhóm Đã khám và nhận việc trong bộ lọc hiện tại.',
           da_kham_khong_nhan_viec: 'Không có ứng viên nào thuộc nhóm Đã khám không nhận việc trong bộ lọc hiện tại.',
           khong_dat: 'Không có ứng viên nào có kết quả khám Không đạt trong bộ lọc hiện tại.',
@@ -4319,14 +4401,37 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 <option value="Hoãn">Hoãn</option>
               </select>
             </div>
+
+            <div>
+              <select
+                value={trackingPushFilter}
+                onChange={(e) =>
+                  setTrackingPushFilter(
+                    e.target.value as
+                      | 'ALL'
+                      | 'CHUA_DAY'
+                      | 'DA_DAY'
+                      | 'DA_THANH_NV'
+                      | 'KHONG_NHAN_VIEC'
+                  )
+                }
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium mt-4"
+              >
+                <option value="ALL">Tất cả trạng thái Bước 3 / NV mới</option>
+                <option value="CHUA_DAY">Chưa đẩy sang Bước 3</option>
+                <option value="DA_DAY">Đã đẩy sang Bước 3</option>
+                <option value="DA_THANH_NV">Đã thành Nhân viên mới</option>
+                <option value="KHONG_NHAN_VIEC">Không nhận việc</option>
+              </select>
+            </div>
           </div>
 
           {/* Excel Export Toolbar for Recruitment Outcomes */}
           {(() => {
+            const countAll = filteredTrackingRegs.length;
             const countNhanViec = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'da_kham_nhan_viec').length;
             const countKhongNhanViec = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'da_kham_khong_nhan_viec').length;
             const countKhongDat = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'khong_dat').length;
-            const countAllDeclined = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'tat_ca_khong_nhan_viec').length;
             return (
               <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
@@ -4351,6 +4456,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                     <option value="" disabled>
                       -- Chọn danh mục xuất Excel --
                     </option>
+                    <option value="tong_danh_sach_theo_doi">
+                      Tổng danh sách Theo dõi KSK ({countAll})
+                    </option>
                     <option value="da_kham_nhan_viec">
                       Đã khám &amp; Nhận việc ({countNhanViec})
                     </option>
@@ -4374,6 +4482,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
             let daKham = 0;
             let hoan = 0;
             let choKham = 0;
+            let daDayBuoc3 = 0;
+            let daThanhNVMoi = 0;
             const currentList = filteredTrackingRegs;
             for (const reg of currentList) {
               const st = reg.trangThai || 'Chờ Khám';
@@ -4384,10 +4494,13 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               } else {
                 choKham += 1;
               }
+              const persisted = recruitmentRegs.find((item) => item.id === reg.id) || reg;
+              if (isStep3Pushed(persisted)) daDayBuoc3 += 1;
+              if (isAlreadySavedInHrRecords(persisted)) daThanhNVMoi += 1;
             }
             const total = currentList.length;
             return (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-md bg-blue-100 text-[#1a73e8] flex items-center justify-center font-bold text-xs">👥</span>
@@ -4419,45 +4532,106 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                   </div>
                   <span className="text-base font-bold text-blue-900">{choKham}</span>
                 </div>
+
+                <div className="bg-indigo-50/60 border border-indigo-200/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">➡</span>
+                    <span className="text-xs font-semibold text-indigo-700">Đã đẩy B3</span>
+                  </div>
+                  <span className="text-base font-bold text-indigo-900">{daDayBuoc3}</span>
+                </div>
+
+                <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">★</span>
+                    <span className="text-xs font-semibold text-emerald-700">Đã thành NV mới</span>
+                  </div>
+                  <span className="text-base font-bold text-emerald-900">{daThanhNVMoi}</span>
+                </div>
               </div>
             );
           })()}
 
           {/* Action Bar: Title & Save Button above table */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-800 shrink-0">
-              <CalendarCheck className="w-3.5 h-3.5 text-[#1a73e8]" />
-              <span>Theo dõi KSK ({filteredTrackingRegs.length})</span>
-            </div>
+          {(() => {
+            const eligibleUnpushedIds = filteredTrackingRegs
+              .filter((reg) => {
+                const persisted = recruitmentRegs.find((item) => item.id === reg.id) || reg;
+                return isCompletedHealthCheck(reg.trangThai) && !isStep3Pushed(persisted);
+              })
+              .map((reg) => reg.id);
+            const selectedValidCount = selectedStep2PushIds.filter((id) =>
+              eligibleUnpushedIds.includes(id)
+            ).length;
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSaveStep2TrackingResults}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-              >
-                <Check className="w-4 h-4" />
-                <span>Lưu kết quả khám</span>
-              </button>
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-800 shrink-0">
+                  <CalendarCheck className="w-3.5 h-3.5 text-[#1a73e8]" />
+                  <span>Theo dõi KSK ({filteredTrackingRegs.length})</span>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  handleSaveStep2TrackingResults();
-                  setHealthSubTab('tuyen_dung_ket_qua');
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1a73e8] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-              >
-                <UserCheck className="w-4 h-4" />
-                <span>Lưu &amp; Chuyển sang Bước 3 ({completedHealthCheckRegs.length})</span>
-              </button>
-            </div>
-          </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveStep2TrackingResults}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>Lưu nháp KQ khám</span>
+                  </button>
+
+                  {eligibleUnpushedIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedStep2PushIds(
+                          selectedValidCount === eligibleUnpushedIds.length
+                            ? []
+                            : eligibleUnpushedIds
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition cursor-pointer"
+                    >
+                      <span>
+                        {selectedValidCount === eligibleUnpushedIds.length
+                          ? 'Bỏ chọn đẩy B3'
+                          : `Chọn đủ ĐK chưa đẩy (${eligibleUnpushedIds.length})`}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handlePushSelectedToStep3}
+                    disabled={selectedValidCount === 0}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition ${
+                      selectedValidCount > 0
+                        ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }`}
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    <span>Xác nhận &amp; Đẩy sang Bước 3 ({selectedValidCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setHealthSubTab('tuyen_dung_ket_qua')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1a73e8] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <span>Mở Bước 3 ({completedHealthCheckRegs.length} chờ xử lý)</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                    <th className="p-3 text-center w-12">Đẩy B3</th>
                     <th className="p-3 text-center w-12">STT</th>
                     <th className="p-3 min-w-[160px]">Họ và tên ứng viên</th>
                     <th className="p-3 min-w-[140px]">Vị trí việc làm</th>
@@ -4468,6 +4642,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                     </th>
                     <th className="p-3 text-center min-w-[125px]">Trạng thái KSK</th>
                     <th className="p-3 text-center min-w-[160px]">Cập nhật Kết quả</th>
+                    <th className="p-3 text-center min-w-[175px] bg-indigo-50/60 text-indigo-900">
+                      Trạng thái Bước 3 / NV mới
+                    </th>
                     <th className="p-3 min-w-[230px] bg-rose-50/50 text-rose-900">
                       Ghi chú (Hạng mục khám không đạt)
                     </th>
@@ -4477,7 +4654,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 <tbody className="divide-y divide-slate-200">
                   {filteredTrackingRegs.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="p-8 text-center text-slate-500">
+                      <td colSpan={12} className="p-8 text-center text-slate-500">
                         Không tìm thấy lịch khám tuyển dụng phù hợp với điều kiện tìm kiếm.
                       </td>
                     </tr>
@@ -4487,9 +4664,36 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       const step3Confirmed = isStep3ConfirmedLocked(persistedReg);
                       const isRowLockedForUser = isStep2LockedForUser(persistedReg, isAdmin);
                       const step3ChoiceText = getStep3ChoiceShortLabel(persistedReg.luaChonSauKham);
+                      const pushedToStep3 = isStep3Pushed(persistedReg);
+                      const eligibleToPush = isCompletedHealthCheck(reg.trangThai) && !pushedToStep3;
+                      const isHrSaved = isAlreadySavedInHrRecords(persistedReg);
+                      const isSelectedForPush = selectedStep2PushIds.includes(reg.id);
 
                       return (
                       <tr key={reg.id} className="hover:bg-slate-50 transition">
+                        <td className="p-3 text-center">
+                          {pushedToStep3 ? (
+                            <span
+                              className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700"
+                              title={`Đã đẩy sang Bước 3${persistedReg.step3PushedBy ? ` bởi ${persistedReg.step3PushedBy}` : ''} — không thể đẩy lại`}
+                            >
+                              <Lock className="w-3.5 h-3.5" />
+                            </span>
+                          ) : (
+                            <input
+                              type="checkbox"
+                              checked={isSelectedForPush}
+                              disabled={!eligibleToPush}
+                              onChange={() => handleToggleStep2PushSelect(reg.id)}
+                              title={
+                                eligibleToPush
+                                  ? 'Tick để xác nhận kết quả & đẩy sang Bước 3'
+                                  : 'Cần chọn kết quả Đã khám (Đạt / Không đạt) trước khi đẩy sang Bước 3'
+                              }
+                              className="w-4 h-4 rounded border-slate-300 accent-indigo-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            />
+                          )}
+                        </td>
                         <td className="p-3 text-center font-bold text-slate-600">{idx + 1}</td>
                         <td className="p-3">
                           <div className="font-bold text-slate-900">{reg.hoVaTen}</div>
@@ -4607,6 +4811,35 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               </span>
                             )}
                           </div>
+                        </td>
+                        <td className="p-3 text-center bg-indigo-50/15">
+                          {isHrSaved ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <Check className="w-3 h-3 shrink-0" />
+                              <span>Đã thành Nhân viên mới</span>
+                            </span>
+                          ) : persistedReg.luaChonSauKham === 'khong_nhan_viec' ||
+                            persistedReg.trangThaiNhanViec === 'Không nhận việc' ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              Không nhận việc
+                            </span>
+                          ) : persistedReg.luaChonSauKham === 'chuyen_dia_diem' ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                              Chuyển địa điểm
+                            </span>
+                          ) : persistedReg.luaChonSauKham === 'chuyen_nhan_vien_moi' ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              Chốt NV mới (Chờ lưu HS)
+                            </span>
+                          ) : pushedToStep3 ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                              Đã đẩy Bước 3 · Chờ TD
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                              Chưa đẩy Bước 3
+                            </span>
+                          )}
                         </td>
                         <td className="p-2.5 bg-rose-50/15">
                           <input
@@ -4777,7 +5010,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           })()}
 
           {/* Thanh tìm kiếm & bộ lọc Bước 3 */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -4823,6 +5056,22 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 <option value="chua_chon">Chưa chọn phương án</option>
               </select>
             </div>
+
+            <div>
+              <select
+                value={step3HrStatusFilter}
+                onChange={(e) =>
+                  setStep3HrStatusFilter(
+                    e.target.value as 'ALL' | 'CHUA_LUU_HS' | 'DA_THANH_NV_MOI'
+                  )
+                }
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+              >
+                <option value="ALL">Tất cả trạng thái Hồ sơ NV mới</option>
+                <option value="CHUA_LUU_HS">Chưa lưu Hồ sơ NV mới</option>
+                <option value="DA_THANH_NV_MOI">Đã thành Nhân viên mới</option>
+              </select>
+            </div>
           </div>
 
           {/* Bảng danh sách nhân viên đã thực hiện KSK (Đạt & Không đạt) */}
@@ -4853,6 +5102,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                     const isKhongDat = currentStatus.toLowerCase().includes('không đạt');
                     const examDate = reg.ngayKhamSucKhoe || reg.ngayHenKham || '---';
                     const decision = reg.luaChonSauKham || '';
+                    const isHrSaved = isAlreadySavedInHrRecords(reg);
 
                     return (
                       <tr key={reg.id} className="hover:bg-slate-50/90 transition align-top">
@@ -4905,10 +5155,18 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                         {/* Cột Checkbox lựa chọn: Chuyển nhân viên mới, Không nhận việc, Chuyển địa điểm */}
                         <td className="p-3 bg-blue-50/15">
                           <div className="space-y-2.5">
+                            {isHrSaved && (
+                              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+                                <Check className="w-3.5 h-3.5 shrink-0" />
+                                <span>Đã thành Nhân viên mới (Đã lưu Hồ sơ nhân sự)</span>
+                              </div>
+                            )}
                             <div className="flex flex-wrap items-center gap-3">
                               {/* Checkbox 1: Chuyển nhân viên mới */}
                               <label
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer select-none transition ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold select-none transition ${
+                                  isHrSaved ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                } ${
                                   decision === 'chuyen_nhan_vien_moi'
                                     ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
                                     : 'bg-white hover:bg-emerald-50 text-slate-700 border-slate-300'
@@ -4916,18 +5174,21 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               >
                                 <input
                                   type="checkbox"
+                                  disabled={isHrSaved}
                                   checked={decision === 'chuyen_nhan_vien_moi'}
                                   onChange={() =>
                                     handleToggleStep3Decision(reg, 'chuyen_nhan_vien_moi')
                                   }
-                                  className="w-3.5 h-3.5 rounded border-slate-300 accent-emerald-600 cursor-pointer"
+                                  className="w-3.5 h-3.5 rounded border-slate-300 accent-emerald-600 cursor-pointer disabled:cursor-not-allowed"
                                 />
                                 <span>Chuyển nhân viên mới</span>
                               </label>
 
                               {/* Checkbox 2: Không nhận việc */}
                               <label
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer select-none transition ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold select-none transition ${
+                                  isHrSaved ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                } ${
                                   decision === 'khong_nhan_viec'
                                     ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
                                     : 'bg-white hover:bg-rose-50 text-slate-700 border-slate-300'
@@ -4935,16 +5196,19 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               >
                                 <input
                                   type="checkbox"
+                                  disabled={isHrSaved}
                                   checked={decision === 'khong_nhan_viec'}
                                   onChange={() => handleToggleStep3Decision(reg, 'khong_nhan_viec')}
-                                  className="w-3.5 h-3.5 rounded border-slate-300 accent-rose-600 cursor-pointer"
+                                  className="w-3.5 h-3.5 rounded border-slate-300 accent-rose-600 cursor-pointer disabled:cursor-not-allowed"
                                 />
                                 <span>Không nhận việc</span>
                               </label>
 
                               {/* Checkbox 3: Chuyển địa điểm */}
                               <label
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer select-none transition ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold select-none transition ${
+                                  isHrSaved ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                } ${
                                   decision === 'chuyen_dia_diem'
                                     ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
                                     : 'bg-white hover:bg-indigo-50 text-slate-700 border-slate-300'
@@ -4952,16 +5216,17 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               >
                                 <input
                                   type="checkbox"
+                                  disabled={isHrSaved}
                                   checked={decision === 'chuyen_dia_diem'}
                                   onChange={() => handleToggleStep3Decision(reg, 'chuyen_dia_diem')}
-                                  className="w-3.5 h-3.5 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                                  className="w-3.5 h-3.5 rounded border-slate-300 accent-indigo-600 cursor-pointer disabled:cursor-not-allowed"
                                 />
                                 <span>Chuyển địa điểm</span>
                               </label>
                             </div>
 
                             {/* Hành động / Ô nhập bổ sung tương ứng với lựa chọn */}
-                            {decision === 'chuyen_nhan_vien_moi' && (
+                            {decision === 'chuyen_nhan_vien_moi' && !isHrSaved && (
                               <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-emerald-50 border border-emerald-200">
                                 <span className="text-[11px] font-semibold text-emerald-800">
                                   Đã chọn chuyển thành nhân viên mới.

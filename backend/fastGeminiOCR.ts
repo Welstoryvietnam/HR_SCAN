@@ -44,6 +44,8 @@ const FAST_SYSTEM_INSTRUCTION = `Bạn là chuyên gia số hóa hồ sơ nhân 
    - ngayCap / ngayCapCCCD: Lấy trên VNeID ("Ngày cấp căn cước công dân gần nhất") hoặc mặt sau/mặt trước CCCD, định dạng DD/MM/YYYY.
    - ngayHetHanCCCD: Ưu tiên lấy trên MẶT TRƯỚC CCCD ("Có giá trị đến" / "Date of expiry"), sau đó mới xét mặt sau hoặc VNeID, định dạng DD/MM/YYYY hoặc "Không thời hạn".
    - noiCap / noiCapCCCD: Nếu có chữ "CỤC TRƯỞNG" ở đầu (VD: "CỤC TRƯỞNG CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI") thì BỎ chữ "CỤC TRƯỞNG" -> chỉ giữ "CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI".
+   - danToc: Lấy trực tiếp từ mục "Dân tộc" trên Căn cước điện tử VNeID (hoặc giấy tờ có ghi rõ nếu không có VNeID). Nếu không hiển thị rõ -> để "", TUYỆT ĐỐI không tự mặc định là "Kinh".
+   - tonGiao: Lấy trực tiếp từ mục "Tôn giáo" trên VNeID / giấy tờ nếu có. Nếu không hiển thị rõ -> để "", TUYỆT ĐỐI không tự mặc định là "Không".
    - soDienThoai: Lấy trên VNeID ("Số thuê bao di động: Đăng ký tài khoản định danh") hoặc CV.
    - emailCaNhan: Lấy từ CV hoặc VNeID nếu có.
    - hocVan, tenTruong, nganhHoc, namHoc: Bóc tách từ CV nếu có thông tin trình độ học vấn (VD: "Đại học", "Cao đẳng", "Trung cấp", "THPT"), tên trường đào tạo, chuyên ngành, niên khóa / năm tốt nghiệp. Nếu không có trong tài liệu -> để "".
@@ -87,8 +89,8 @@ Trả về đúng JSON thuần với cấu trúc các trường sau:
   "tenTruong": "Đại học Bách Khoa Hà Nội",
   "nganhHoc": "Công nghệ thực phẩm",
   "namHoc": "2018 - 2022",
-  "danToc": "Kinh",
-  "tonGiao": "Không",
+  "danToc": "Lấy từ mục Dân tộc trên VNeID, không có để \"\"",
+  "tonGiao": "Lấy từ mục Tôn giáo trên giấy tờ nếu có, không có để \"\"",
   "tinhTrangHonNhan": "Độc thân",
   "hoTenChuHo": "NGUYỄN VĂN BÌNH",
   "quanHeChuHo": "Con đẻ",

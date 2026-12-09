@@ -16,6 +16,9 @@ export interface HealthStepLockableRecord {
   step3Confirmed?: boolean;
   step3ConfirmedAt?: string;
   step3ConfirmedBy?: string;
+  step3Pushed?: boolean;
+  step3PushedAt?: string;
+  step3PushedBy?: string;
 }
 
 export const isCompletedKskStatus = (status?: string): boolean => {
@@ -23,6 +26,12 @@ export const isCompletedKskStatus = (status?: string): boolean => {
   const s = status.toLowerCase();
   return s.includes('đã khám') || s.includes('đạt') || s.includes('không đạt');
 };
+
+export const isStep3Pushed = (reg: HealthStepLockableRecord): boolean =>
+  Boolean(reg.step3Pushed || reg.step3Confirmed || reg.luaChonSauKham);
+
+export const canPushToStep3 = (reg: HealthStepLockableRecord): boolean =>
+  isCompletedKskStatus(reg.trangThai) && !isStep3Pushed(reg);
 
 export const isStep3ConfirmedLocked = (reg: HealthStepLockableRecord): boolean =>
   Boolean(reg.step3Confirmed && reg.luaChonSauKham);
@@ -161,4 +170,48 @@ export function applyStep3ConfirmSave<T extends HealthStepLockableRecord>(
 
   const lockedCount = nextList.filter((r) => isStep3ConfirmedLocked(r)).length;
   return { nextList, lockedCount };
+}
+
+export function applyStep2PushToStep3<T extends HealthStepLockableRecord>(
+  list: T[],
+  selectedIds: Iterable<string>,
+  pushedBy: string,
+  nowIso: string = new Date().toISOString()
+): {
+  nextList: T[];
+  pushedCount: number;
+  skippedAlreadyPushedCount: number;
+  skippedIncompleteCount: number;
+} {
+  const selectedSet = new Set(selectedIds);
+  let pushedCount = 0;
+  let skippedAlreadyPushedCount = 0;
+  let skippedIncompleteCount = 0;
+
+  const nextList = list.map((r) => {
+    if (!selectedSet.has(r.id)) return r;
+    if (isStep3Pushed(r)) {
+      skippedAlreadyPushedCount += 1;
+      return r;
+    }
+    if (!isCompletedKskStatus(r.trangThai)) {
+      skippedIncompleteCount += 1;
+      return r;
+    }
+    pushedCount += 1;
+    return {
+      ...r,
+      ngayKhamSucKhoe: r.ngayKhamSucKhoe || r.ngayHenKham || nowIso.slice(0, 10),
+      step3Pushed: true,
+      step3PushedAt: nowIso,
+      step3PushedBy: pushedBy,
+    };
+  });
+
+  return {
+    nextList,
+    pushedCount,
+    skippedAlreadyPushedCount,
+    skippedIncompleteCount,
+  };
 }

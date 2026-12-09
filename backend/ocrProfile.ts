@@ -17,9 +17,9 @@ const labels={
   tinhTrangHonNhan:'tinh trang hon nhan|hon nhan',soDienThoai:'so thue bao di dong|so dien thoai|dien thoai|di dong|phone|mobile',
   emailCaNhan:'dia chi thu dien tu|email ca nhan|email|e-mail',quanHeVoiChuHo:'moi quan he voi chu ho|quan he voi chu ho|quan he chu ho',
   hoTenChuHo:'ho,?\\s*chu\\s*dem\\s*va\\s*ten\\s*chu\\s*ho|ho va ten chu ho|ho ten chu ho|ten chu ho',
-  quocTich:'quoc tich|nationality',danToc:'dan toc|ethnicity',
+  quocTich:'quoc tich|nationality',danToc:'dan toc|ethnicity',tonGiao:'ton giao|religion',
 };
-const otherLabels='cap nhat|ngay dang ky|noi o hien tai|dia chi tam tru|noi tam tru|nghe nghiep|ton giao|noi sinh|so thu tu|stt|vneid|thong tin|ho gia dinh|so yeu ly lich|can cuoc|identity card|cong hoa|doc lap|quan he gia dinh|hoan canh gia dinh|so cmnd(?: cu)?|so cmt(?: cu)?|ma tai lieu|ma ho so|trang thai cong dan|nhom mau|dac diem nhan dang|dac diem ca nhan';
+const otherLabels='cap nhat|ngay dang ky|noi o hien tai|dia chi tam tru|noi tam tru|nghe nghiep|noi sinh|so thu tu|stt|vneid|thong tin|ho gia dinh|so yeu ly lich|can cuoc|identity card|cong hoa|doc lap|quan he gia dinh|hoan canh gia dinh|so cmnd(?: cu)?|so cmt(?: cu)?|ma tai lieu|ma ho so|trang thai cong dan|nhom mau|dac diem nhan dang|dac diem ca nhan';
 const allLabels=`${Object.values(labels).join('|')}|${otherLabels}`;
 const anyLabel=new RegExp(`^(?:${allLabels})\\b`,'i');
 function labeled(text:string,pattern:string,maxLines=1,address=false,isName=false) {
@@ -276,8 +276,9 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
 
   const finalNgaySinh=readDate('ngaySinh');
   const finalGioiTinh=gender(read('gioiTinh'));
-  const finalDanToc=read('danToc');
   const vneidDocs=docs.filter(doc=>doc.kind==='vneid');
+  const finalDanToc=first(vneidDocs.flatMap(doc=>labeled(doc.text,labels.danToc))) || read('danToc');
+  const finalTonGiao=first(vneidDocs.flatMap(doc=>labeled(doc.text,labels.tonGiao))) || read('tonGiao');
   const vneidHeadMatches=vneidDocs.map(doc=>extractVneidHeadInfo(doc.text));
   const finalHoTenChuHo=first(vneidHeadMatches.map(item=>item.hoTenChuHo));
   const finalQuanHeChuHo=first(vneidHeadMatches.map(item=>item.quanHeChuHo));
@@ -305,7 +306,7 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
     queQuan:first(vneidOrigin) || cccdFrontOrigin || first(identity.flatMap(text=>addresses(text,labels.queQuan,2))),
     diaChiThuongTru: finalThuongTru, noiThuongTru: finalThuongTru, diaChiTamTru: finalThuongTru,
     ...(residence.length ? {nguonDiaChi:'VNeID' as const} : docs.some(doc=>doc.kind==='cccd') ? {nguonDiaChi:'CCCD' as const} : {}),
-    tinhTrangHonNhan:read('tinhTrangHonNhan'),danToc:finalDanToc,soDienThoai:phones.length===1 ? phones[0] : '',
+    tinhTrangHonNhan:read('tinhTrangHonNhan'),danToc:finalDanToc,tonGiao:finalTonGiao,soDienThoai:phones.length===1 ? phones[0] : '',
     emailCaNhan:first(identity.flatMap(text=>text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [])),
     hoTenChuHo:finalHoTenChuHo,quanHeChuHo:finalQuanHeChuHo,chuHoInfo:finalChuHoInfo,
     congViecDuKien:'',chucVu:'',thongTinGiaDinh:[],thanhVienHoGiaDinh:finalHousehold,

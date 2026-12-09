@@ -1,7 +1,9 @@
 import ExcelJS from 'exceljs';
 import type { RecruitmentHealthRegItem } from '../components/HealthCheckStandardsManager';
+import { getStep3ChoiceShortLabel, isStep3Pushed } from './healthCheckStepLock';
 
 export type RecruitmentExportKind =
+  | 'tong_danh_sach_theo_doi'
   | 'da_kham_nhan_viec'
   | 'da_kham_khong_nhan_viec'
   | 'khong_dat'
@@ -21,6 +23,8 @@ export function filterRecruitmentRecordsForExport(
   kind: RecruitmentExportKind
 ): RecruitmentHealthRegItem[] {
   switch (kind) {
+    case 'tong_danh_sach_theo_doi':
+      return records;
     case 'da_kham_nhan_viec':
       return records.filter(
         (r) => isExaminedStatus(r.trangThai) && r.trangThaiNhanViec === 'Đã nhận việc'
@@ -42,6 +46,11 @@ const EXPORT_META: Record<
   RecruitmentExportKind,
   { sheetName: string; title: string; filePrefix: string }
 > = {
+  tong_danh_sach_theo_doi: {
+    sheetName: 'TongDanhSach_TheoDoi',
+    title: 'TỔNG DANH SÁCH THEO DÕI KHÁM SỨC KHỎE TUYỂN DỤNG',
+    filePrefix: 'KSK_Tong_Danh_Sach_Theo_Doi',
+  },
   da_kham_nhan_viec: {
     sheetName: 'DaKham_NhanViec',
     title: 'DANH SÁCH ỨNG VIÊN ĐÃ KHÁM VÀ NHẬN VIỆC',
@@ -79,8 +88,11 @@ const HEADERS = [
   'Nhà cung cấp khám',
   'Ngày đăng ký',
   'Ngày hẹn khám',
+  'Ngày khám thực tế',
   'Trạng thái KSK',
-  'Trạng thái nhận việc',
+  'Trạng thái đẩy Bước 3',
+  'Phương án Bước 3',
+  'Trạng thái nhận việc / NV mới',
   'Nhân viên phụ trách',
   'Ghi chú / Lý do',
 ];
@@ -89,11 +101,12 @@ function appendSheetToWorkbook(
   workbook: ExcelJS.Workbook,
   records: RecruitmentHealthRegItem[],
   sheetName: string,
-  title: string
+  title: string,
+  isSavedInHr?: (reg: RecruitmentHealthRegItem) => boolean
 ) {
   const sheet = workbook.addWorksheet(sheetName);
 
-  sheet.mergeCells('A1:R1');
+  sheet.mergeCells('A1:U1');
   const titleCell = sheet.getCell('A1');
   titleCell.value = title;
   titleCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
@@ -124,7 +137,14 @@ function appendSheetToWorkbook(
   });
 
   records.forEach((reg, idx) => {
-    const noteParts = [reg.lyDoKhongNhanViec, reg.ghiChu].filter(Boolean);
+    const noteParts = [reg.ghiChuHangMucKhongDat, reg.lyDoKhongNhanViec, reg.ghiChu].filter(Boolean);
+    const pushed = isStep3Pushed(reg);
+    const step3ChoiceLabel = getStep3ChoiceShortLabel(reg.luaChonSauKham) || 'Chưa chọn';
+    const hrSaved = isSavedInHr ? isSavedInHr(reg) : false;
+    const hrOrJobStatus = hrSaved
+      ? 'Đã thành Nhân viên mới'
+      : reg.trangThaiNhanViec || 'Chưa xử lý';
+
     const row = sheet.addRow([
       idx + 1,
       reg.hoVaTen || '',
@@ -140,8 +160,11 @@ function appendSheetToWorkbook(
       reg.nhaCungCap || '',
       reg.ngayDangKyKham || '',
       reg.ngayHenKham || '',
+      reg.ngayKhamSucKhoe || '',
       reg.trangThai || 'Chờ khám',
-      reg.trangThaiNhanViec || 'Chưa xử lý',
+      pushed ? 'Đã đẩy Bước 3' : 'Chưa đẩy Bước 3',
+      pushed ? step3ChoiceLabel : '---',
+      hrOrJobStatus,
       reg.nguoiDangKy || '',
       noteParts.join(' | '),
     ]);
@@ -149,7 +172,7 @@ function appendSheetToWorkbook(
     row.eachCell((cell, colNumber) => {
       cell.font = { size: 10, color: { argb: 'FF0F172A' } };
       cell.alignment = {
-        horizontal: colNumber === 1 || colNumber === 13 || colNumber === 14 ? 'center' : 'left',
+        horizontal: colNumber === 1 || colNumber === 13 || colNumber === 14 || colNumber === 15 ? 'center' : 'left',
         vertical: 'middle',
       };
       cell.border = {
@@ -161,7 +184,7 @@ function appendSheetToWorkbook(
     });
   });
 
-  const colWidths = [6, 24, 16, 13, 10, 14, 18, 16, 18, 18, 16, 28, 14, 14, 20, 18, 22, 32];
+  const colWidths = [6, 24, 16, 13, 10, 14, 18, 16, 18, 18, 16, 28, 14, 14, 16, 20, 18, 18, 22, 22, 32];
   colWidths.forEach((w, idx) => {
     sheet.getColumn(idx + 1).width = w;
   });
@@ -184,14 +207,15 @@ async function downloadWorkbook(workbook: ExcelJS.Workbook, fileName: string) {
 
 export async function exportRecruitmentHealthExcel(
   records: RecruitmentHealthRegItem[],
-  kind: RecruitmentExportKind
+  kind: RecruitmentExportKind,
+  isSavedInHr?: (reg: RecruitmentHealthRegItem) => boolean
 ): Promise<number> {
   const filtered = filterRecruitmentRecordsForExport(records, kind);
   if (filtered.length === 0) return 0;
 
   const meta = EXPORT_META[kind];
   const workbook = new ExcelJS.Workbook();
-  appendSheetToWorkbook(workbook, filtered, meta.sheetName, meta.title);
+  appendSheetToWorkbook(workbook, filtered, meta.sheetName, meta.title, isSavedInHr);
 
   const dateTag = new Date().toISOString().slice(0, 10);
   await downloadWorkbook(workbook, `${meta.filePrefix}_${dateTag}.xlsx`);

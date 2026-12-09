@@ -813,8 +813,8 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
     r.congViecDuKien || '', // 18: Công việc
     r.chucVu || '', // 19: Chức vụ
     r.nguoiNhap || rawRec.phuTrachTD || (r.userEmail ? r.userEmail.split('@')[0] : ''), // 20: Phụ trách TD
-    r.danToc || 'Kinh', // 21: Dân tộc
-    rawRec.tonGiao || 'Không', // 22: Tôn giáo
+    r.danToc || '', // 21: Dân tộc
+    rawRec.tonGiao || '', // 22: Tôn giáo
     r.tinhTrangHonNhan || '', // 23: Hôn nhân
     rawRec.hocVan || rawRec.trinhDoHocVan || '', // 24: Học vấn
     rawRec.tenTruong || '', // 25: Tên trường

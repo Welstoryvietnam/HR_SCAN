@@ -383,7 +383,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
           gioiTinh: 'Nam',
           diaChiThuongTru: activeForm.diaChiThuongTru || '',
           quocTich: 'Việt Nam',
-          danToc: activeForm.danToc || 'Kinh',
+          danToc: activeForm.danToc || '',
         },
       ],
     });
