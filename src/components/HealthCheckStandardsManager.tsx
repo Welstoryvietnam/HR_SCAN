@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { UserProfile, OptimizedImageFile, EmployeeDocumentGroup, KhoiNode } from '../types';
+import { UserProfile, OptimizedImageFile, EmployeeDocumentGroup, KhoiNode, NhanSuRecord } from '../types';
 import {
   HEALTH_CHECK_ITEMS,
   HEALTH_CHECK_GROUP_LABELS,
@@ -161,6 +161,7 @@ interface HealthCheckStandardsManagerProps {
     providers: number;
   }) => void;
   organizationHierarchy?: KhoiNode[];
+  existingRecords?: NhanSuRecord[];
 }
 
 const PHAN_LOAI_OPTIONS = ['Bếp Samsung', 'Bếp ngoài', 'OFFICE'];
@@ -460,6 +461,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   onSubTabChange,
   onCountsChange,
   organizationHierarchy,
+  existingRecords = [],
 }) => {
   const DEFAULT_ORGANIZATION_HIERARCHY = organizationHierarchy && organizationHierarchy.length > 0 ? organizationHierarchy : DEFAULT_ORGANIZATION_HIERARCHY_FALLBACK;
   const isAdmin = currentUser.role === 'admin';
@@ -780,15 +782,42 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
   const isCompletedHealthCheck = isCompletedKskStatus;
 
+  const savedEmployeeKeys = useMemo(() => {
+    const cccdSet = new Set<string>();
+    const nameDobSet = new Set<string>();
+    for (const rec of existingRecords) {
+      const cccd = String(rec?.soCCCD || '').replace(/\D/g, '');
+      if (cccd) cccdSet.add(cccd);
+      const name = String(rec?.hoVaTen || rec?.hoTen || '').trim().toLowerCase();
+      const dob = String(rec?.ngaySinh || '').trim();
+      if (name) nameDobSet.add(`${name}__${dob}`);
+    }
+    return { cccdSet, nameDobSet };
+  }, [existingRecords]);
+
+  const isAlreadySavedInHrRecords = (reg: RecruitmentHealthRegItem): boolean => {
+    const cccd = String(reg?.soCCCD || '').replace(/\D/g, '');
+    if (cccd && savedEmployeeKeys.cccdSet.has(cccd)) return true;
+    const name = String(reg?.hoVaTen || '').trim().toLowerCase();
+    const dob = String(reg?.ngaySinh || '').trim();
+    if (name && savedEmployeeKeys.nameDobSet.has(`${name}__${dob}`)) return true;
+    return false;
+  };
+
+  const completedHealthCheckRegs = useMemo(() => {
+    return recruitmentRegs.filter(
+      (r) => isCompletedHealthCheck(r.trangThai) && !isAlreadySavedInHrRecords(r)
+    );
+  }, [recruitmentRegs, savedEmployeeKeys]);
+
   useEffect(() => {
-    const completedCount = recruitmentRegs.filter((r) => isCompletedHealthCheck(r.trangThai)).length;
     onCountsChange?.({
       regs: recruitmentRegs.length,
-      completedRegs: completedCount,
+      completedRegs: completedHealthCheckRegs.length,
       standards: standards.length,
       providers: providers.length,
     });
-  }, [recruitmentRegs, standards.length, providers.length]);
+  }, [recruitmentRegs.length, completedHealthCheckRegs.length, standards.length, providers.length]);
 
   // Bước 1: Danh sách đăng ký nháp tại Bảng 2 (chỉ đẩy sang Bước 2 sau khi nhấn "Gửi đăng ký")
   const [draftRecruitmentRegs, setDraftRecruitmentRegs] = useState<RecruitmentHealthRegItem[]>(() => {
@@ -1775,9 +1804,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     );
   };
 
-  const completedHealthCheckRegs = useMemo(() => {
-    return recruitmentRegs.filter((r) => isCompletedHealthCheck(r.trangThai));
-  }, [recruitmentRegs]);
+  // completedHealthCheckRegs đã được tính phía trên (đã loại bỏ hồ sơ đã hoàn tất lưu vào Hồ sơ nhân sự)
 
   const filteredStep3Regs = useMemo(() => {
     return completedHealthCheckRegs.filter((reg) => {

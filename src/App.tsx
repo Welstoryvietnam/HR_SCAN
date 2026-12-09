@@ -1279,6 +1279,7 @@ export default function App() {
               onSubTabChange={setHealthSubTab}
               onCountsChange={setHealthCounts}
               organizationHierarchy={organizationHierarchy}
+              existingRecords={records}
             />
           </div>
         )}

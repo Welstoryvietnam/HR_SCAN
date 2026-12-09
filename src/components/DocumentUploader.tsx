@@ -392,12 +392,30 @@ export function DocumentUploader({
     setIsPickerOpen(true);
   };
 
+  const savedRecordKeys = useMemo(() => {
+    const cccdSet = new Set<string>();
+    const nameDobSet = new Set<string>();
+    for (const rec of existingRecords) {
+      const clean = normalizeCCCD(rec?.soCCCD || '');
+      if (clean) cccdSet.add(clean);
+      const name = String(rec?.hoVaTen || rec?.hoTen || '').trim().toLowerCase();
+      const dob = String(rec?.ngaySinh || '').trim();
+      if (name) nameDobSet.add(`${name}__${dob}`);
+    }
+    return { cccdSet, nameDobSet };
+  }, [existingRecords]);
+
   // Filtered KSK candidates in Picker Modal:
   // Chỉ cho phép lấy từ Bước 3 Tiếp nhận sau KSK đối với nhân viên có trạng thái "Chuyển nhân viên mới" hoặc "Chuyển địa điểm"
+  // và CHƯA được hoàn tất lưu vào Hồ sơ nhân sự
   const eligiblePickerCandidates = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
     return recruitmentList.filter((reg) => {
       if (!isEligibleFromStep3(reg)) return false;
+      const cleanCccd = normalizeCCCD(reg?.soCCCD || '');
+      if (cleanCccd && savedRecordKeys.cccdSet.has(cleanCccd)) return false;
+      const nameKey = `${String(reg?.hoVaTen || '').trim().toLowerCase()}__${String(reg?.ngaySinh || '').trim()}`;
+      if (reg?.hoVaTen && savedRecordKeys.nameDobSet.has(nameKey)) return false;
       const choice = getStep3Choice(reg);
       if (pickerChoiceFilter !== 'ALL' && choice !== pickerChoiceFilter) return false;
       if (!q) return true;
@@ -405,7 +423,7 @@ export function DocumentUploader({
         .toLowerCase()
         .includes(q);
     });
-  }, [recruitmentList, pickerSearch, pickerChoiceFilter]);
+  }, [recruitmentList, savedRecordKeys, pickerSearch, pickerChoiceFilter]);
 
   const alreadyLoadedCCCDSet = useMemo(() => {
     const set = new Set<string>();
