@@ -288,6 +288,7 @@ export interface OptimizedImageFile {
 }
 
 export interface DocumentExtractionResult extends EmployeeIdentityInfo, EmployeeHouseholdInfo {
+  nguyenQuan?: string;
   emailCaNhan?: string;
   diaChiTamTru?: string;
   tonGiao?: string;

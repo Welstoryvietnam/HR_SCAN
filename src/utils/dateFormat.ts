@@ -1,0 +1,53 @@
+export function formatDateDDMMYYYY(val?: string): string {
+  if (!val) return '';
+  const trimmed = String(val).trim();
+  if (!trimmed) return '';
+  if (/^không\s*thời\s*hạn$/i.test(trimmed)) return 'Không thời hạn';
+
+  // YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
+  const ymd = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  if (ymd) {
+    return `${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}`;
+  }
+
+  // DD/MM/YYYY or DD-MM-YYYY
+  const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+  }
+
+  // Only year YYYY
+  if (/^\d{4}$/.test(trimmed)) return trimmed;
+  return trimmed;
+}
+
+export function normalizeDateForInput(val?: string): string {
+  if (!val) return '';
+  const trimmed = String(val).trim();
+  if (!trimmed) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const ymdSlash = trimmed.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if (ymdSlash) {
+    return `${ymdSlash[1]}-${ymdSlash[2].padStart(2, '0')}-${ymdSlash[3].padStart(2, '0')}`;
+  }
+  const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  return '';
+}
+
+export function normalizeNoiCap(val?: string): string {
+  return String(val || '')
+    .replace(/^\s*(?:CỤC\s+TRƯỞNG|Cục\s+trưởng)\s+/iu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function stripVneidTrailingLabels(val?: string): string {
+  return String(val || '')
+    .replace(/\s*(?:Trạng thái công dân|Trang thai cong dan)\s*[:：-]?\s*(?:Còn sống|Con song)?.*$/iu, '')
+    .replace(/\s*(?:Nhóm máu|Nhom mau)\s*[:：-]?\s*[A-Z0-9+-]*.*$/iu, '')
+    .replace(/[,\s;:.-]+$/g, '')
+    .trim();
+}

@@ -4,6 +4,7 @@ import {
   getEffectivePermission,
   normalizeLoadedRoleMatrix,
   type AccountCustomPermissionMap,
+  type CrudPermission,
 } from '../src/data/rbacMatrix.js';
 import type {
   AppNotificationRecord,
@@ -70,6 +71,25 @@ export function canAccountViewModule(
   const customPerms = permSnapshot?.accountCustomPerms || {};
   const perm = getEffectivePermission(account, moduleId, roleMatrix, customPerms);
   return Boolean(perm.view);
+}
+
+export function getAccountModulePermissions(
+  account: { id?: string; role?: string; hrmRole?: string } | null | undefined,
+  permSnapshot?: PermissionMatrixSnapshot | null
+): Record<string, CrudPermission> {
+  const result: Record<string, CrudPermission> = {};
+  if (!account) return result;
+  const isAdmin = account.role === 'admin' || account.hrmRole === 'admin';
+  const roleMatrix = permSnapshot?.roleMatrix
+    ? normalizeLoadedRoleMatrix(permSnapshot.roleMatrix)
+    : DEFAULT_ROLE_MATRIX;
+  const customPerms = permSnapshot?.accountCustomPerms || {};
+  for (const mod of SYSTEM_MODULES) {
+    result[mod.id] = isAdmin
+      ? { view: true, create: true, edit: true, delete: true }
+      : getEffectivePermission(account, mod.id, roleMatrix, customPerms);
+  }
+  return result;
 }
 
 export function filterNotificationsForAccount(

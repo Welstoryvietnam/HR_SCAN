@@ -78,7 +78,7 @@ test('Mẫu Biến Động Nhân Sự chuẩn 44 cột khớp chính xác với 
   assert.equal(rowValues[1], 'Đủ hồ sơ'); // Tình trạng hồ sơ
   assert.equal(rowValues[2], 'Bếp FPT Tower'); // Phòng
   assert.equal(rowValues[4], 'NGUYỄN VĂN MẪU'); // Họ và tên
-  assert.equal(rowValues[5], '2026-11-01'); // Ngày vào
+  assert.equal(rowValues[5], '01/11/2026'); // Ngày vào
   assert.equal(rowValues[7], 'Hà Nội'); // Quê quán VNeID
   assert.equal(rowValues[8], 'Số 10 Phố Duy Tân, Phường Dịch Vọng Hậu, Cầu Giấy, Hà Nội'); // Thường trú
   assert.equal(rowValues[10], '0901234567'); // Điện thoại

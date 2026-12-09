@@ -390,6 +390,7 @@ export default function App() {
   };
 
   const [tieuChuanLuong, setTieuChuanLuong] = useState<TieuChuanLuongItem[]>([]);
+  const [myModulePermissions, setMyModulePermissions] = useState<Record<string, { view: boolean; create: boolean; edit: boolean; delete: boolean }>>({});
   const [organizationHierarchy, setOrganizationHierarchy] = useState<KhoiNode[]>(() => {
     try {
       const saved = localStorage.getItem('hr_org_hierarchy');
@@ -512,12 +513,27 @@ export default function App() {
     }
   };
 
+  const loadMyPermissions = async () => {
+    try {
+      const res = await safeFetchJson<{
+        success: boolean;
+        permissions?: Record<string, { view: boolean; create: boolean; edit: boolean; delete: boolean }>;
+      }>('/api/my-permissions');
+      if (res.ok && res.data?.success && res.data.permissions) {
+        setMyModulePermissions(res.data.permissions);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   // Khởi tạo ban đầu khi người dùng đã đăng nhập
   useEffect(() => {
     if (currentUser?.email) {
       loadTieuChuanLuong();
       loadOrganizationHierarchy();
       loadRecords(currentUser.email);
+      void loadMyPermissions();
       void refreshDrafts(true);
     }
   }, [currentUser?.email]);
@@ -528,6 +544,7 @@ export default function App() {
     const refresh = () => {
       if (document.visibilityState === 'visible') {
         void loadRecords(currentUser.email);
+        void loadMyPermissions();
         void refreshDrafts(true);
       }
     };
@@ -1262,7 +1279,9 @@ export default function App() {
               currentUser={currentUser}
               onRefresh={() => loadRecords(currentUser.email)}
               onDeleteRecord={isAdmin ? handleDeleteRecord : undefined}
-              onEditRecord={isAdmin ? handleEditRecord : undefined}
+              onEditRecord={handleEditRecord}
+              canEditOwnRecords={Boolean(myModulePermissions?.ho_so_nhan_su?.edit)}
+              canEditSalaryRecords={Boolean(myModulePermissions?.ho_so_luong_cnb?.edit)}
               tieuChuanLuongList={tieuChuanLuong}
               organizationHierarchy={organizationHierarchy}
             />

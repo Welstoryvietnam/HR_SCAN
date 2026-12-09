@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { NhanSuRecord } from '../types';
+import { formatDateDDMMYYYY, normalizeNoiCap, stripVneidTrailingLabels } from './dateFormat';
 
 export type ColumnColorGroup = 'navy' | 'light_blue' | 'olive_green' | 'fpt_yellow';
 
@@ -768,10 +769,28 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
   const tongLuong = Number(r.tongThuNhapDuKien) ||
     (lcb + pcCV + pcFPT + pcMT + pcDT + pcXX + pcAM + pcKD + pcNL + pcTN + pcGD + pcLD + pcCC + pcSK + pcPS);
 
-  // Nguyên quán theo CCCD
-  const nguyenQuan = rawRec.nguyenQuan || (r.nguonDiaChi === 'CCCD' ? r.queQuan : '') || r.queQuan || '';
+  const findKskOriginByCccd = (cccdVal?: string): string => {
+    const clean = String(cccdVal || '').replace(/\D/g, '');
+    if (!clean || typeof window === 'undefined') return '';
+    try {
+      const cached = localStorage.getItem('hr_recruitment_health_regs');
+      if (!cached) return '';
+      const list = JSON.parse(cached);
+      if (!Array.isArray(list)) return '';
+      const matched = list.find((item: any) => String(item?.soCCCD || '').replace(/\D/g, '') === clean);
+      return matched?.nguyenQuan ? stripVneidTrailingLabels(matched.nguyenQuan) : '';
+    } catch {
+      return '';
+    }
+  };
+
+  // Nguyên quán theo CCCD (lấy từ mặt trước CCCD bước quét đăng ký KSK, KHÔNG lấy trên VNeID)
+  const kskNguyenQuan = findKskOriginByCccd(r.soCCCD);
+  const nguyenQuan = stripVneidTrailingLabels(
+    rawRec.nguyenQuan || kskNguyenQuan || (r.nguonDiaChi === 'CCCD' ? r.queQuan : '') || ''
+  );
   // Quê quán sau sáp nhập theo VNeID
-  const queQuanVNID = (r.nguonDiaChi === 'VNeID' ? r.queQuan : '') || r.queQuan || '';
+  const queQuanVNID = stripVneidTrailingLabels((r.nguonDiaChi === 'VNeID' ? r.queQuan : '') || r.queQuan || '');
 
   return [
     index + 1, // 1: STT
@@ -779,18 +798,18 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
     r.phong || r.ban || r.khoi || '', // 3: Phòng
     r.tinhTrangHoSo || 'Mới tiếp nhận', // 4: Tình trạng hồ sơ
     (r.hoVaTen || '').toUpperCase(), // 5: Họ và tên
-    r.ngayVaoLam || '', // 6: Ngày vào
+    formatDateDDMMYYYY(r.ngayVaoLam), // 6: Ngày vào
     nguyenQuan, // 7: Nguyên quán\n (theo CCCD)
     queQuanVNID, // 8: Quê quán\n (sau sáp nhập)\n (lấy các trường thông tin theo VNID)
-    r.diaChiThuongTru || '', // 9: Địa chỉ thường trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
-    r.diaChiTamTru || '', // 10: Địa chỉ tạm trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
+    stripVneidTrailingLabels(r.diaChiThuongTru || ''), // 9: Địa chỉ thường trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
+    stripVneidTrailingLabels(r.diaChiTamTru || ''), // 10: Địa chỉ tạm trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
     r.soDienThoai || '', // 11: Điện thoại
     r.gioiTinh || 'Nam', // 12: Giới tính
     r.soCCCD || '', // 13: CCCD
-    r.ngayCap || '', // 14: Ngày cấp
-    r.noiCap || '', // 15: Nơi cấp
-    r.ngaySinh || '', // 16: Ngày sinh
-    rawRec.noiSinh || r.queQuan || '', // 17: Nơi sinh
+    formatDateDDMMYYYY(r.ngayCap), // 14: Ngày cấp
+    normalizeNoiCap(r.noiCap || ''), // 15: Nơi cấp
+    formatDateDDMMYYYY(r.ngaySinh), // 16: Ngày sinh
+    stripVneidTrailingLabels(rawRec.noiSinh || r.queQuan || ''), // 17: Nơi sinh
     r.congViecDuKien || '', // 18: Công việc
     r.chucVu || '', // 19: Chức vụ
     r.nguoiNhap || rawRec.phuTrachTD || (r.userEmail ? r.userEmail.split('@')[0] : ''), // 20: Phụ trách TD

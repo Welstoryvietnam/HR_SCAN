@@ -10,6 +10,7 @@ import { fetchHealthRegistrationsFromCloud } from '../utils/healthNotificationSe
 import { optimizeImageFile } from '../utils/imageOptimizer';
 import { extractOCRGroup } from '../utils/ocrClient';
 import { checkGroupDuplicateCCCD, normalizeCCCD } from '../utils/duplicateCheck';
+import { formatDateDDMMYYYY, normalizeNoiCap } from '../utils/dateFormat';
 import { applyVneidHouseholdRule } from '../utils/household';
 import {
   DOC_TYPE_OPTIONS,
@@ -104,10 +105,23 @@ const kskCandidateToForm = (reg: RecruitmentHealthRegItem): Step1EmployeeForm =>
 
   setIfVal('hoVaTen', (reg.hoVaTen || '').toUpperCase());
   setIfVal('soCCCD', normalizeCCCD(reg.soCCCD) || reg.soCCCD);
-  const dob = normalizeDateForInput(reg.ngaySinh) || (reg.ngaySinh || '').trim();
+  const dob = formatDateDDMMYYYY(reg.ngaySinh);
   if (dob) {
     form.ngaySinh = dob;
     locked.push('ngaySinh');
+  }
+  const issueDate = formatDateDDMMYYYY(reg.ngayCap);
+  if (issueDate) {
+    form.ngayCap = issueDate;
+  }
+  if (reg.ngayHetHanCCCD) {
+    form.ngayHetHanCCCD =
+      reg.ngayHetHanCCCD === 'Không thời hạn'
+        ? 'Không thời hạn'
+        : formatDateDDMMYYYY(reg.ngayHetHanCCCD);
+  }
+  if (reg.nguyenQuan) {
+    form.nguyenQuan = reg.nguyenQuan.trim();
   }
   setIfVal('gioiTinh', reg.gioiTinh);
   setIfVal('soDienThoai', reg.soDienThoai);
@@ -606,12 +620,12 @@ export function DocumentUploader({
         const d = reply.data.data;
         const ocrName = (d.hoVaTen || d.hoTen || '').trim().toUpperCase();
         const ocrCCCD = normalizeCCCD(d.soCCCD) || (d.soCCCD || '').trim();
-        const ocrDob = normalizeDateForInput(d.ngaySinh);
-        const ocrCap = normalizeDateForInput(d.ngayCap || d.ngayCapCCCD);
+        const ocrDob = formatDateDDMMYYYY(d.ngaySinh);
+        const ocrCap = formatDateDDMMYYYY(d.ngayCap || d.ngayCapCCCD);
         const ocrHetHan =
           d.ngayHetHanCCCD === 'Không thời hạn'
             ? 'Không thời hạn'
-            : normalizeDateForInput(d.ngayHetHanCCCD);
+            : formatDateDDMMYYYY(d.ngayHetHanCCCD);
 
         let resolvedNameForLabel = '';
 
@@ -715,7 +729,8 @@ export function DocumentUploader({
             tinhTrangHonNhan: fillMissing('tinhTrangHonNhan', cur.tinhTrangHonNhan, d.tinhTrangHonNhan),
             ngayCap: fillMissing('ngayCap', cur.ngayCap, ocrCap),
             ngayHetHanCCCD: fillMissing('ngayHetHanCCCD', cur.ngayHetHanCCCD, ocrHetHan),
-            noiCap: fillMissing('noiCap', cur.noiCap, d.noiCap || d.noiCapCCCD),
+            noiCap: normalizeNoiCap(fillMissing('noiCap', cur.noiCap, d.noiCap || d.noiCapCCCD)),
+            nguyenQuan: fillMissing('nguyenQuan', cur.nguyenQuan, d.nguyenQuan),
             queQuan: fillMissing('queQuan', cur.queQuan, d.queQuan),
             diaChiThuongTru: mergedDiaChiThuongTru,
             nguonDiaChi: cur.nguonDiaChi || d.nguonDiaChi,

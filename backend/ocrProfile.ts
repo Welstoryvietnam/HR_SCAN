@@ -19,7 +19,7 @@ const labels={
   hoTenChuHo:'ho,?\\s*chu\\s*dem\\s*va\\s*ten\\s*chu\\s*ho|ho va ten chu ho|ho ten chu ho|ten chu ho',
   quocTich:'quoc tich|nationality',danToc:'dan toc|ethnicity',
 };
-const otherLabels='cap nhat|ngay dang ky|noi o hien tai|dia chi tam tru|noi tam tru|nghe nghiep|ton giao|noi sinh|so thu tu|stt|vneid|thong tin|ho gia dinh|so yeu ly lich|can cuoc|identity card|cong hoa|doc lap|quan he gia dinh|hoan canh gia dinh|so cmnd(?: cu)?|so cmt(?: cu)?|ma tai lieu|ma ho so';
+const otherLabels='cap nhat|ngay dang ky|noi o hien tai|dia chi tam tru|noi tam tru|nghe nghiep|ton giao|noi sinh|so thu tu|stt|vneid|thong tin|ho gia dinh|so yeu ly lich|can cuoc|identity card|cong hoa|doc lap|quan he gia dinh|hoan canh gia dinh|so cmnd(?: cu)?|so cmt(?: cu)?|ma tai lieu|ma ho so|trang thai cong dan|nhom mau|dac diem nhan dang|dac diem ca nhan';
 const allLabels=`${Object.values(labels).join('|')}|${otherLabels}`;
 const anyLabel=new RegExp(`^(?:${allLabels})\\b`,'i');
 function labeled(text:string,pattern:string,maxLines=1,address=false,isName=false) {
@@ -56,10 +56,17 @@ function labeled(text:string,pattern:string,maxLines=1,address=false,isName=fals
   }
   return result;
 }
+function stripVneidNoise(value:string) {
+  return value
+    .replace(/\s*(?:Trạng thái công dân|Trang thai cong dan)\s*[:：-]?\s*(?:Còn sống|Con song)?.*$/iu, '')
+    .replace(/\s*(?:Nhóm máu|Nhom mau)\s*[:：-]?\s*[A-Z0-9+-]*.*$/iu, '')
+    .replace(/[,\s;:.-]+$/g, '')
+    .trim();
+}
 function addresses(text:string,pattern:string,maxLines=3) {
   // Line wrapping is not punctuation. Keep commas printed in the source;
   // correct only this common accent confusion in the administrative prefix.
-  return labeled(text,pattern,maxLines,true).map(value=>value.replace(/thành\s+phổ(?=\s)/giu,'Thành phố').replace(/\s+/g,' ').trim());
+  return labeled(text,pattern,maxLines,true).map(value=>stripVneidNoise(value.replace(/thành\s+phổ(?=\s)/giu,'Thành phố').replace(/\s+/g,' ').trim()));
 }
 function date(value:string) {
   const match=value.match(/\b(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4})\b/);
@@ -256,7 +263,16 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
   const finalCCCD = ids.length===1 ? ids[0] : '';
   const finalThuongTru = first(residence) || first(identity.flatMap(text=>addresses(text,labels.diaChiThuongTru)));
   const finalCap = readDate('ngayCap');
-  const finalNoiCap = read('noiCap');
+  const finalNoiCap = read('noiCap').replace(/^\s*(?:CỤC\s+TRƯỞNG|Cục\s+trưởng)\s+/iu, '').replace(/\s+/g, ' ').trim();
+  const cccdFrontTexts = docs
+    .filter((doc) => doc.kind === 'cccd')
+    .map((doc) => doc.text);
+  const cccdFrontOrigin = first(cccdFrontTexts.flatMap((text) => addresses(text, labels.queQuan, 2)));
+  const cccdFrontExpiry = first(
+    cccdFrontTexts.flatMap((text) => labeled(text, labels.ngayHetHanCCCD)).map((value) =>
+      /^khong thoi han[.\s]*$/.test(fold(value)) ? 'Không thời hạn' : date(value)
+    )
+  );
 
   const finalNgaySinh=readDate('ngaySinh');
   const finalGioiTinh=gender(read('gioiTinh'));
@@ -283,9 +299,10 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
     loaiGiayTo: finalCCCD.length === 12 ? 'CCCD_12' : 'CHUA_RO',
     ngaySinh:finalNgaySinh,gioiTinh:finalGioiTinh,
     ngayCap: finalCap, ngayCapCCCD: finalCap,
-    ngayHetHanCCCD:readDate('ngayHetHanCCCD'),
+    ngayHetHanCCCD: cccdFrontExpiry || readDate('ngayHetHanCCCD'),
     noiCap: finalNoiCap, noiCapCCCD: finalNoiCap,
-    queQuan:first(vneidOrigin) || first(identity.flatMap(text=>addresses(text,labels.queQuan,2))),
+    nguyenQuan: cccdFrontOrigin,
+    queQuan:first(vneidOrigin) || cccdFrontOrigin || first(identity.flatMap(text=>addresses(text,labels.queQuan,2))),
     diaChiThuongTru: finalThuongTru, noiThuongTru: finalThuongTru, diaChiTamTru: finalThuongTru,
     ...(residence.length ? {nguonDiaChi:'VNeID' as const} : docs.some(doc=>doc.kind==='cccd') ? {nguonDiaChi:'CCCD' as const} : {}),
     tinhTrangHonNhan:read('tinhTrangHonNhan'),danToc:finalDanToc,soDienThoai:phones.length===1 ? phones[0] : '',

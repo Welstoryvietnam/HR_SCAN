@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NhanSuRecord, UserProfile, TieuChuanLuongItem, KhoiNode } from '../types';
 import { exportBienDongNhanSuExcel } from '../utils/excelExport';
 import { exportHouseholdAppendix } from '../utils/householdExport';
+import { formatDateDDMMYYYY } from '../utils/dateFormat';
 import { safeFetchJson } from '../utils/apiHelper';
 import { EditRecordModal } from './EditRecordModal';
 import {
@@ -32,6 +33,8 @@ interface NhanSuTableProps {
   onRefresh: () => void;
   onDeleteRecord?: (id: string) => Promise<void>;
   onEditRecord?: (updatedRecord: NhanSuRecord) => Promise<boolean>;
+  canEditOwnRecords?: boolean;
+  canEditSalaryRecords?: boolean;
   tieuChuanLuongList?: TieuChuanLuongItem[];
   organizationHierarchy?: KhoiNode[];
 }
@@ -100,6 +103,8 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
   onRefresh,
   onDeleteRecord,
   onEditRecord,
+  canEditOwnRecords = false,
+  canEditSalaryRecords = false,
   tieuChuanLuongList = [],
   organizationHierarchy = [],
 }) => {
@@ -144,6 +149,13 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
 
   const isAdmin = effectiveRole === 'admin';
   const isMedicalStaff = effectiveRole === 'nhan_vien_y_te';
+  const canEditRecord = (item: NhanSuRecord) => {
+    if (isAdmin) return true;
+    if (!canEditOwnRecords || !onEditRecord) return false;
+    const owner = String(item.userEmail || '').trim().toLowerCase();
+    const viewer = String(currentUser.email || '').trim().toLowerCase();
+    return Boolean(owner && viewer && owner === viewer);
+  };
   const activePerms = isMedicalStaff
     ? rolePermissions.nhan_vien_y_te
     : rolePermissions.nhan_vien_tuyen_dung;
@@ -1018,7 +1030,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                           <div>
                             {item.hoVaTen}
                             <div className="text-[11px] font-normal text-slate-500 normal-case">
-                              {item.ngaySinh} ({item.gioiTinh})
+                              {formatDateDDMMYYYY(item.ngaySinh)} ({item.gioiTinh})
                             </div>
                           </div>
                           {!canEditIdentity && (
@@ -1248,11 +1260,11 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                               <Stethoscope className="w-4 h-4" />
                             </button>
                           )}
-                          {isAdmin && (
+                          {canEditRecord(item) && (
                             <button
                               onClick={() => setRecordToEdit(item)}
                               className="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer"
-                              title="Chỉnh sửa toàn bộ hồ sơ (Quyền Admin)"
+                              title={isAdmin ? 'Chỉnh sửa toàn bộ hồ sơ (Quyền Admin)' : 'Chỉnh sửa hồ sơ do bạn đăng ký'}
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
@@ -1606,7 +1618,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
 
             <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
               <div>
-                {isAdmin && (
+                {canEditRecord(selectedRecord) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1617,7 +1629,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                     className="px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <Pencil className="w-3.5 h-3.5" />
-                    <span>Chỉnh Sửa Toàn Bộ Hồ Sơ (Admin)</span>
+                    <span>{isAdmin ? 'Chỉnh Sửa Toàn Bộ Hồ Sơ (Admin)' : 'Chỉnh Sửa Hồ Sơ Đã Đăng Ký'}</span>
                   </button>
                 )}
               </div>
@@ -1638,6 +1650,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
           record={recordToEdit}
           tieuChuanLuongList={tieuChuanLuongList}
           organizationHierarchy={organizationHierarchy}
+          allowSalaryEdit={isAdmin || canEditSalaryRecords}
           onClose={() => setRecordToEdit(null)}
           onSave={async (updated) => {
             if (onEditRecord) {

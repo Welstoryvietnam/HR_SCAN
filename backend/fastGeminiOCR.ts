@@ -37,11 +37,13 @@ const FAST_SYSTEM_INSTRUCTION = `Bạn là chuyên gia số hóa hồ sơ nhân 
 3. Trường thông tin nhân viên:
    - hoVaTen / hoTen: Lấy chữ IN HOA trên mặt trước CCCD ("Họ và tên" / "Full name") hoặc VNeID ("Họ, chữ đệm và tên"). Tên nhân viên thường in cỡ chữ RẤT LỚN và NỔI BẬT. Nếu tên ngắt thành 2 dòng (ví dụ "NGUYỄN VĂN" ở dòng 1 và "AN" ở dòng 2), hãy ghép lại đầy đủ thành "NGUYỄN VĂN AN". KHÔNG ĐƯỢC bỏ qua tên in chữ hoa nổi bật.
    - soCCCD: Chuỗi 12 số CCCD / VNeID liền mạch. Không dùng CMND 9 số làm tiêu chuẩn chính.
-   - queQuan: Lấy trên CCCD với tiêu đề "Quê quán".
-   - diaChiThuongTru / noiThuongTru: Lấy trên VNeID với tiêu đề bắt đầu là "Nơi thường trú" (hoặc Xác nhận cư trú / CCCD).
+   - nguyenQuan: CHỈ lấy mục "Quê quán" trên mặt trước CCCD (nếu ảnh chỉ là VNeID thì để ""). KHÔNG lấy từ VNeID.
+   - queQuan: Lấy trên VNeID ("Quê quán" sau sáp nhập) hoặc CCCD nếu không có VNeID. TUYỆT ĐỐI dừng lại trước các trường kế tiếp bên dưới/bên cạnh như "Trạng thái công dân", "Còn sống", "Nhóm máu", "Dân tộc", "Tôn giáo" — không bao giờ gộp "Trạng thái công dân Còn sống" vào queQuan hoặc diaChiThuongTru.
+   - diaChiThuongTru / noiThuongTru: Lấy trên VNeID với tiêu đề bắt đầu là "Nơi thường trú" (hoặc Xác nhận cư trú / CCCD), không gộp nhãn kế tiếp.
    - diaChiTamTru: Mặc định theo Nơi thường trú nếu không ghi riêng.
-   - ngayCap / ngayCapCCCD: Lấy trên VNeID ("Ngày cấp căn cước công dân gần nhất") hoặc CCCD.
-   - ngayHetHanCCCD: Lấy trên CCCD ("Có giá trị đến") hoặc mặt sau ("Ngày, tháng, năm hết hạn / Date of expiry").
+   - ngayCap / ngayCapCCCD: Lấy trên VNeID ("Ngày cấp căn cước công dân gần nhất") hoặc mặt sau/mặt trước CCCD, định dạng DD/MM/YYYY.
+   - ngayHetHanCCCD: Ưu tiên lấy trên MẶT TRƯỚC CCCD ("Có giá trị đến" / "Date of expiry"), sau đó mới xét mặt sau hoặc VNeID, định dạng DD/MM/YYYY hoặc "Không thời hạn".
+   - noiCap / noiCapCCCD: Nếu có chữ "CỤC TRƯỞNG" ở đầu (VD: "CỤC TRƯỞNG CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI") thì BỎ chữ "CỤC TRƯỞNG" -> chỉ giữ "CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI".
    - soDienThoai: Lấy trên VNeID ("Số thuê bao di động: Đăng ký tài khoản định danh") hoặc CV.
    - emailCaNhan: Lấy từ CV hoặc VNeID nếu có.
    - hocVan, tenTruong, nganhHoc, namHoc: Bóc tách từ CV nếu có thông tin trình độ học vấn (VD: "Đại học", "Cao đẳng", "Trung cấp", "THPT"), tên trường đào tạo, chuyên ngành, niên khóa / năm tốt nghiệp. Nếu không có trong tài liệu -> để "".
@@ -57,7 +59,7 @@ const FAST_SYSTEM_INSTRUCTION = `Bạn là chuyên gia số hóa hồ sơ nhân 
 📐 PHẦN 2 & 3: QUY TẮC CHUẨN HÓA DỮ LIỆU ĐẦU RA (SOP & DATA INTEGRITY - CHỐNG SUY ĐOÁN)
 1. Tính trung thực tuyệt đối: Không suy diễn, không tự bịa dữ liệu nếu giấy tờ không thể hiện rõ. Nếu mờ/thiếu -> điền "", đẩy tên trường vào thongTinChuaRo & sinh câu hỏi vào cauHoiLamRo.
 2. Số CCCD: .replace(/\\D/g, ''). Định dạng thẻ mới phải đúng 12 chữ số. Nếu khác 12 số -> đánh dấu CHUA_RO.
-3. Ngày tháng: YYYY-MM-DD (hoặc YYYY). Nếu chỉ có năm sinh -> giữ YYYY, không tự đoán ngày/tháng.
+3. Ngày tháng: DD/MM/YYYY (hoặc YYYY). Nếu chỉ có năm sinh -> giữ YYYY, không tự đoán ngày/tháng.
 4. Đối soát chéo (Cross-check): So sánh đối chiếu chéo CCCD mặt trước, mặt sau, VNeID, CV, Xác nhận cư trú. Nếu sai lệch họ tên, ngày sinh, số CCCD -> tự động sinh cảnh báo chi tiết vào canh_bao_sai_lech.
 5. Sáp nhập địa giới: Ưu tiên địa chỉ cư trú mới nhất trên VNeID/Xác nhận cư trú sau khi sáp nhập. Ghi chú đơn vị hành chính mới vào ghiChuSapNhap.
 
@@ -67,17 +69,18 @@ Trả về đúng JSON thuần với cấu trúc các trường sau:
   "hoVaTen": "NGUYỄN VĂN AN",
   "soCCCD": "038096011223",
   "loaiGiayTo": "CCCD_12",
-  "ngaySinh": "YYYY-MM-DD hoặc YYYY",
+  "ngaySinh": "DD/MM/YYYY hoặc YYYY",
   "gioiTinh": "Nam hoặc Nữ hoặc Khác",
+  "nguyenQuan": "Quê quán trên mặt trước CCCD (nếu chỉ có VNeID thì để trống)",
   "queQuan": "Xã Hoằng Lộc, Huyện Hoằng Hóa, Tỉnh Thanh Hóa",
   "noiThuongTru": "Phường Đông Hương, TP. Thanh Hóa, Tỉnh Thanh Hóa",
   "diaChiThuongTru": "Phường Đông Hương, TP. Thanh Hóa, Tỉnh Thanh Hóa",
   "diaChiTamTru": "Phường Đông Hương, TP. Thanh Hóa, Tỉnh Thanh Hóa",
-  "ngayCapCCCD": "YYYY-MM-DD",
-  "ngayCap": "YYYY-MM-DD",
+  "ngayCapCCCD": "DD/MM/YYYY",
+  "ngayCap": "DD/MM/YYYY",
   "noiCapCCCD": "Cục Cảnh sát QLHC về TTXH",
   "noiCap": "Cục Cảnh sát QLHC về TTXH",
-  "ngayHetHanCCCD": "YYYY-MM-DD hoặc Không thời hạn",
+  "ngayHetHanCCCD": "DD/MM/YYYY hoặc Không thời hạn",
   "soDienThoai": "0912345678",
   "emailCaNhan": "",
   "hocVan": "Đại học",
@@ -138,6 +141,21 @@ export function formatISOToDisplayDate(val: string): string {
     return `${d}/${m}/${y}`;
   }
   return val;
+}
+
+export function normalizeNoiCap(val: string): string {
+  return String(val || '')
+    .replace(/^\s*(?:CỤC\s+TRƯỞNG|Cục\s+trưởng)\s+/iu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function stripVneidTrailingLabels(val: string): string {
+  return String(val || '')
+    .replace(/\s*(?:Trạng thái công dân|Trang thai cong dan)\s*[:：-]?\s*(?:Còn sống|Con song)?.*$/iu, '')
+    .replace(/\s*(?:Nhóm máu|Nhom mau)\s*[:：-]?\s*[A-Z0-9+-]*.*$/iu, '')
+    .replace(/[,\s;:.-]+$/g, '')
+    .trim();
 }
 
 export async function extractEmployeeWithGeminiVision(
@@ -258,15 +276,15 @@ export async function extractEmployeeWithGeminiVision(
     .toUpperCase()
     .trim();
   const soCCCD = (parsed.soCCCD || '').toString().replace(/\D/g, '');
-  const ngaySinh = normalizeDateToISO(parsed.ngaySinh || '');
-  const ngayCap = normalizeDateToISO(parsed.ngayCap || parsed.ngayCapCCCD || '');
+  const ngaySinh = formatISOToDisplayDate(normalizeDateToISO(parsed.ngaySinh || ''));
+  const ngayCap = formatISOToDisplayDate(normalizeDateToISO(parsed.ngayCap || parsed.ngayCapCCCD || ''));
   const ngayHetHanCCCD = parsed.ngayHetHanCCCD === 'Không thời hạn'
     ? 'Không thời hạn'
-    : normalizeDateToISO(parsed.ngayHetHanCCCD || '');
+    : formatISOToDisplayDate(normalizeDateToISO(parsed.ngayHetHanCCCD || ''));
 
-  const noiThuongTru = (parsed.noiThuongTru || parsed.diaChiThuongTru || '').toString().trim();
+  const noiThuongTru = stripVneidTrailingLabels((parsed.noiThuongTru || parsed.diaChiThuongTru || '').toString().trim());
   const diaChiThuongTru = noiThuongTru;
-  const diaChiTamTru = (parsed.diaChiTamTru || noiThuongTru).toString().trim();
+  const diaChiTamTru = stripVneidTrailingLabels((parsed.diaChiTamTru || noiThuongTru).toString().trim());
 
   const cauHoiLamRo: string[] = Array.isArray(parsed.cauHoiLamRo) ? [...parsed.cauHoiLamRo] : [];
   const thongTinChuaRo: string[] = Array.isArray(parsed.thongTinChuaRo) ? [...parsed.thongTinChuaRo] : [];
@@ -316,6 +334,13 @@ export async function extractEmployeeWithGeminiVision(
     hasVneidContext,
   });
 
+  const hasCccdFront = documents.some((doc) => doc.docType === 'cccd_truoc');
+  const cleanNoiCap = normalizeNoiCap((parsed.noiCap || parsed.noiCapCCCD || '').toString());
+  const cleanNoiCapCCCD = normalizeNoiCap((parsed.noiCapCCCD || parsed.noiCap || '').toString());
+  const cleanNguyenQuan = hasCccdFront
+    ? stripVneidTrailingLabels((parsed.nguyenQuan || '').toString().trim())
+    : '';
+
   const result: DocumentExtractionResult = {
     extractionMethod: 'vision',
     aiVisionExtracted: true,
@@ -328,9 +353,10 @@ export async function extractEmployeeWithGeminiVision(
     ngayCap,
     ngayCapCCCD: ngayCap,
     ngayHetHanCCCD,
-    noiCap: (parsed.noiCap || parsed.noiCapCCCD || '').toString().trim(),
-    noiCapCCCD: (parsed.noiCapCCCD || parsed.noiCap || '').toString().trim(),
-    queQuan: (parsed.queQuan || '').toString().trim(),
+    noiCap: cleanNoiCap,
+    noiCapCCCD: cleanNoiCapCCCD,
+    nguyenQuan: cleanNguyenQuan,
+    queQuan: stripVneidTrailingLabels((parsed.queQuan || '').toString().trim()),
     diaChiThuongTru,
     noiThuongTru,
     diaChiTamTru,

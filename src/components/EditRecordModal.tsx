@@ -22,6 +22,7 @@ interface EditRecordModalProps {
   record: NhanSuRecord;
   tieuChuanLuongList?: TieuChuanLuongItem[];
   organizationHierarchy?: KhoiNode[];
+  allowSalaryEdit?: boolean;
   onClose: () => void;
   onSave: (updatedRecord: NhanSuRecord) => Promise<boolean>;
 }
@@ -30,6 +31,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
   record,
   tieuChuanLuongList = [],
   organizationHierarchy = [],
+  allowSalaryEdit = true,
   onClose,
   onSave,
 }) => {
@@ -87,11 +89,11 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
     }));
   };
 
-  // Áp dụng định mức tiêu chuẩn nếu chọn Chức vụ có trong danh mục
+  // Áp dụng định mức tiêu chuẩn nếu chọn Chức vụ có trong danh mục (chỉ khi được phép sửa lương)
   const handleChucVuChange = (chucVuName: string) => {
-    const matched = tieuChuanLuongList.find(
-      (t) => t.chucVu.toLowerCase() === chucVuName.toLowerCase()
-    );
+    const matched = allowSalaryEdit
+      ? tieuChuanLuongList.find((t) => t.chucVu.toLowerCase() === chucVuName.toLowerCase())
+      : undefined;
 
     if (matched) {
       setFormData((prev) => ({
@@ -550,11 +552,13 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                 <span>3. Chi tiết lương & Các khoản phụ cấp (VNĐ)</span>
               </div>
               <span className="text-[11px] font-mono text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
-                Admin được phép sửa toàn bộ số tiền
+                {allowSalaryEdit
+                  ? 'Được phép sửa toàn bộ số tiền'
+                  : 'Chỉ Admin / C&B mới được sửa số tiền lương'}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <fieldset disabled={!allowSalaryEdit} className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs disabled:opacity-70">
               <div>
                 <label className="block text-slate-600 font-semibold mb-1">Lương cơ bản *</label>
                 <input
@@ -718,7 +722,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
                 />
               </div>
-            </div>
+            </fieldset>
 
             {/* Khung tính toán tổng kết live */}
             <div className="p-4 bg-slate-900 text-white rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">

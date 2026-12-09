@@ -13,6 +13,7 @@ import {
   findSystemDuplicateCCCD,
   normalizeCCCD,
 } from '../utils/duplicateCheck';
+import { formatDateDDMMYYYY } from '../utils/dateFormat';
 import {
   AlertTriangle,
   Building2,
@@ -55,6 +56,7 @@ export interface Step1EmployeeForm {
   ngayCap: string;
   ngayHetHanCCCD: string;
   noiCap: string;
+  nguyenQuan: string;
   queQuan: string;
   diaChiThuongTru: string;
   nguonDiaChi?: 'VNeID' | 'CCCD';
@@ -115,6 +117,7 @@ export const createInitialStep1FormState = (): Step1EmployeeForm => ({
   ngayCap: '',
   ngayHetHanCCCD: '',
   noiCap: '',
+  nguyenQuan: '',
   queQuan: '',
   diaChiThuongTru: '',
   nguonDiaChi: undefined,
@@ -157,6 +160,7 @@ export const draftToStep1Form = (draft: BatchEmployeeDraft): Step1EmployeeForm =
   ngayCap: normalizeDateForInput(draft.ngayCap),
   ngayHetHanCCCD: draft.ngayHetHanCCCD === 'Không thời hạn' ? 'Không thời hạn' : normalizeDateForInput(draft.ngayHetHanCCCD),
   noiCap: draft.noiCap || '',
+  nguyenQuan: draft.nguyenQuan || '',
   queQuan: draft.queQuan || '',
   diaChiThuongTru: draft.diaChiThuongTru || '',
   nguonDiaChi: draft.nguonDiaChi,
@@ -210,6 +214,7 @@ export const step1FormToDraft = (
   ngayCap: form.ngayCap.trim(),
   ngayHetHanCCCD: form.ngayHetHanCCCD.trim(),
   noiCap: form.noiCap.trim(),
+  nguyenQuan: form.nguyenQuan.trim(),
   queQuan: form.queQuan.trim(),
   diaChiThuongTru: form.diaChiThuongTru.trim(),
   nguonDiaChi: form.nguonDiaChi,
@@ -550,7 +555,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               <input
                 type="date"
                 value={normalizeDateForInput(activeForm.ngaySinh)}
-                onChange={(e) => onUpdateForm({ ngaySinh: e.target.value })}
+                onChange={(e) => onUpdateForm({ ngaySinh: formatDateDDMMYYYY(e.target.value) })}
                 className={inputClass(isFieldFlagged(['ngày sinh'], activeForm.ngaySinh), 'font-mono tabular-nums')}
               />
             </div>
@@ -587,7 +592,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               <input
                 type="date"
                 value={normalizeDateForInput(activeForm.ngayCap)}
-                onChange={(e) => onUpdateForm({ ngayCap: e.target.value })}
+                onChange={(e) => onUpdateForm({ ngayCap: formatDateDDMMYYYY(e.target.value) })}
                 className={inputClass(isFieldFlagged(['ngày cấp'], activeForm.ngayCap), 'font-mono tabular-nums')}
               />
             </div>

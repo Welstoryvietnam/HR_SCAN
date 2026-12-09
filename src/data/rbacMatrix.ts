@@ -223,7 +223,7 @@ export const SYSTEM_MODULES: ModulePermissionItem[] = [
     stt: 9,
     groupName: 'Nhóm C — Quản lý Hồ sơ Nhân sự & Dữ liệu C&B',
     name: 'Bảng Hồ sơ Nhân sự — Thông tin hành chính, Liên hệ & Hộ gia đình',
-    description: 'Xem, thêm mới, chỉnh sửa, xóa và xuất Excel danh sách nhân sự (CCCD, địa chỉ, học vấn, hộ gia đình).',
+    description: 'Xem, thêm mới, chỉnh sửa (user thường sửa hồ sơ do mình đăng ký; Admin sửa tất cả), xóa và xuất Excel danh sách nhân sự.',
     category: 'records',
   },
   {

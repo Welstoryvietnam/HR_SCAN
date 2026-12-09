@@ -105,6 +105,9 @@ export interface RecruitmentHealthRegItem {
   hoVaTen: string;
   soCCCD: string;
   ngaySinh: string;
+  ngayCap?: string;
+  ngayHetHanCCCD?: string;
+  nguyenQuan?: string;
   gioiTinh: string;
   khoi: string;
   ban: string;
@@ -977,6 +980,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   const [regHoVaTen, setRegHoVaTen] = useState('');
   const [regCCCD, setRegCCCD] = useState('');
   const [regNgaySinh, setRegNgaySinh] = useState('2000-01-01');
+  const [regNgayCap, setRegNgayCap] = useState('');
+  const [regNguyenQuan, setRegNguyenQuan] = useState('');
   const [regGioiTinh, setRegGioiTinh] = useState('Nam');
   const [regKhoi, setRegKhoi] = useState(DEFAULT_ORGANIZATION_HIERARCHY[0]?.name || '');
   const [regBan, setRegBan] = useState(DEFAULT_ORGANIZATION_HIERARCHY[0]?.bans[0]?.name || '');
@@ -1037,6 +1042,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       hoVaTen?: string;
       soCCCD?: string;
       ngaySinh?: string;
+      ngayCap?: string;
+      ngayHetHanCCCD?: string;
+      nguyenQuan?: string;
       gioiTinh?: string;
     };
   }
@@ -1063,11 +1071,25 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     return trimmed;
   };
 
+  const formatDateToDmy = (val?: string): string => {
+    if (!val) return '';
+    const trimmed = val.trim();
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(trimmed)) {
+      const [d, m, y] = trimmed.split('/');
+      return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+    }
+    const iso = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (iso) {
+      return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`;
+    }
+    return trimmed;
+  };
+
   const runSlotOcrExtraction = async (
     slotId: string,
     docs: OptimizedImageFile[],
     slotIndex: number
-  ): Promise<{ hoVaTen?: string; soCCCD?: string; ngaySinh?: string; gioiTinh?: string }> => {
+  ): Promise<{ hoVaTen?: string; soCCCD?: string; ngaySinh?: string; ngayCap?: string; ngayHetHanCCCD?: string; nguyenQuan?: string; gioiTinh?: string }> => {
     if (docs.length === 0) return {};
 
     setRecruitmentUploadSlots((prev) =>
@@ -1110,6 +1132,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           hoVaTen: (d.hoVaTen || d.hoTen || '').trim(),
           soCCCD: (d.soCCCD || '').replace(/\D/g, ''),
           ngaySinh: normalizeDateForInput(d.ngaySinh),
+          ngayCap: formatDateToDmy(d.ngayCap || d.ngayCapCCCD),
+          ngayHetHanCCCD: d.ngayHetHanCCCD === 'Không thời hạn' ? 'Không thời hạn' : formatDateToDmy(d.ngayHetHanCCCD),
+          nguyenQuan: (d.nguyenQuan || (d.nguonDiaChi !== 'VNeID' ? d.queQuan : '') || '').trim(),
           gioiTinh: d.gioiTinh || 'Nam',
         };
         const engineLabel = d.aiVisionExtracted ? 'Gemini AI + OCR' : 'OCR';
@@ -1255,6 +1280,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           hoVaTen: extracted.hoVaTen || `Ứng viên mới #${i + 1}`,
           soCCCD: extracted.soCCCD || '',
           ngaySinh: extracted.ngaySinh || '2000-01-01',
+          ngayCap: extracted.ngayCap || '',
+          ngayHetHanCCCD: extracted.ngayHetHanCCCD || '',
+          nguyenQuan: extracted.nguyenQuan || '',
           gioiTinh: extracted.gioiTinh || 'Nam',
           khoi: defKhoi?.name || 'FS MANAGEMENT',
           ban: defBan?.name || 'FS1',
@@ -1350,6 +1378,10 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         if (d.hoVaTen || d.hoTen) setRegHoVaTen(d.hoVaTen || d.hoTen || '');
         if (d.soCCCD) setRegCCCD(d.soCCCD.replace(/\D/g, ''));
         if (d.ngaySinh) setRegNgaySinh(normalizeDateForInput(d.ngaySinh));
+        if (d.ngayCap || d.ngayCapCCCD) setRegNgayCap(formatDateToDmy(d.ngayCap || d.ngayCapCCCD));
+        if (d.nguyenQuan || (d.nguonDiaChi !== 'VNeID' && d.queQuan)) {
+          setRegNguyenQuan((d.nguyenQuan || d.queQuan || '').trim());
+        }
         if (d.gioiTinh) setRegGioiTinh(d.gioiTinh);
         showToast('success', 'AI Gemini & OCR đã trích xuất thông tin CCCD thành công!');
       } else {
@@ -1368,6 +1400,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       setRegHoVaTen(reg.hoVaTen);
       setRegCCCD(reg.soCCCD);
       setRegNgaySinh(reg.ngaySinh || '2000-01-01');
+      setRegNgayCap(reg.ngayCap || '');
+      setRegNguyenQuan(reg.nguyenQuan || '');
       setRegGioiTinh(reg.gioiTinh || 'Nam');
       setRegKhoi(reg.khoi || DEFAULT_ORGANIZATION_HIERARCHY[0]?.name || '');
       setRegBan(reg.ban || DEFAULT_ORGANIZATION_HIERARCHY[0]?.bans[0]?.name || '');
@@ -1384,6 +1418,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       setRegHoVaTen('');
       setRegCCCD('');
       setRegNgaySinh('2000-01-01');
+      setRegNgayCap('');
+      setRegNguyenQuan('');
       setRegGioiTinh('Nam');
       const defKhoi = DEFAULT_ORGANIZATION_HIERARCHY[0];
       const defBan = defKhoi?.bans[0];
@@ -1419,6 +1455,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         hoVaTen: regHoVaTen.trim(),
         soCCCD: cleanCccd,
         ngaySinh: regNgaySinh,
+        ngayCap: regNgayCap.trim(),
+        ngayHetHanCCCD: editingReg?.ngayHetHanCCCD || '',
+        nguyenQuan: regNguyenQuan.trim(),
         gioiTinh: regGioiTinh,
         khoi: regKhoi,
         ban: regBan,
@@ -3444,6 +3483,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                     <th className="p-2.5 min-w-[140px]">Phòng</th>
                     <th className="p-2.5 min-w-[160px]">Họ và tên</th>
                     <th className="p-2.5 min-w-[140px]">Căn cước công dân</th>
+                    <th className="p-2.5 min-w-[125px]">Ngày cấp CCCD</th>
                     <th className="p-2.5 min-w-[130px]">Công việc</th>
                     <th className="p-2.5 min-w-[130px]">Chức vụ</th>
                     <th className="p-2.5 text-center min-w-[130px]">Ngày dự kiến khám</th>
@@ -3508,6 +3548,15 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               onChange={(e) => handleInlineUpdateReg(reg.id, { soCCCD: e.target.value })}
                               placeholder="Số CCCD (12 số)..."
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-slate-50 font-mono text-xs text-slate-700 outline-none"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="text"
+                              value={reg.ngayCap || ''}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayCap: e.target.value })}
+                              placeholder="dd/mm/yyyy"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-xs text-slate-700 outline-none"
                             />
                           </td>
                           <td className="p-2">
@@ -7132,10 +7181,14 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Ngày sinh</label>
                   <input type="date" value={regNgaySinh} onChange={(e) => setRegNgaySinh(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Ngày cấp CCCD (dd/mm/yyyy)</label>
+                  <input type="text" value={regNgayCap} onChange={(e) => setRegNgayCap(e.target.value)} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Giới tính</label>

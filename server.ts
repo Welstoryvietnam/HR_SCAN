@@ -3,6 +3,7 @@ import {accountStore,permissionStore,healthNotificationStore,verifyPassword,crea
 import {
   buildModuleNotification,
   filterNotificationsForAccount,
+  getAccountModulePermissions,
   type NotificationActor,
 } from './backend/notificationService.js';
 import { STAFF_SEED_ACCOUNTS } from './backend/staffSeedAccounts.js';
@@ -1261,6 +1262,24 @@ app.get('/api/admin/permissions', async (_req, res) => {
   try {
     const result = await permissionStore.load();
     res.json({ success: true, provider: result.provider, data: result.data });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.get('/api/my-permissions', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const actor = resolveActorFromRequest(req, res);
+    const fullAccount =
+      userAccounts.find(
+        (a) =>
+          (actor.id && a.id === actor.id) ||
+          (actor.email && a.email.toLowerCase() === actor.email.toLowerCase())
+      ) || actor;
+    const permRes = await permissionStore.load().catch(() => ({ data: null }));
+    const permissions = getAccountModulePermissions(fullAccount, permRes?.data || null);
+    res.json({ success: true, permissions });
   } catch (error) {
     res.status(500).json({ success: false, error: (error as Error).message });
   }
@@ -4093,13 +4112,24 @@ app.post("/api/sheets/danh-sach-nhan-su/batch", async (req, res) => {
   }
 });
 
-// Chỉnh sửa toàn bộ thông tin hồ sơ nhân sự (Dành riêng cho Quản trị viên - Admin)
+// Chỉnh sửa thông tin hồ sơ nhân sự (Admin sửa toàn bộ; User có quyền Sửa trong RBAC được sửa hồ sơ do chính mình đăng ký)
 app.put("/api/sheets/danh-sach-nhan-su/:id", async (req, res) => {
   try {
     const userEmail = ((req.headers["x-user-email"] as string) || "").toLowerCase().trim();
-    if (res.locals.personnelUser.role !== 'admin') {
+    const isAdmin = res.locals.personnelUser.role === 'admin';
+    const reqActor = resolveActorFromRequest(req, res);
+    const fullAccount =
+      userAccounts.find(
+        (a) =>
+          (reqActor.id && a.id === reqActor.id) ||
+          (reqActor.email && a.email.toLowerCase() === reqActor.email.toLowerCase())
+      ) || reqActor;
+    const permRes = isAdmin ? null : await permissionStore.load().catch(() => ({ data: null }));
+    const userPerms = isAdmin ? null : getAccountModulePermissions(fullAccount, permRes?.data || null);
+
+    if (!isAdmin && !userPerms?.ho_so_nhan_su?.edit) {
       return res.status(403).json({
-        error: "Từ chối truy cập: Chỉ Quản trị viên (Admin) mới có quyền chỉnh sửa toàn bộ thông tin hồ sơ nhân sự.",
+        error: "Từ chối truy cập: Tài khoản của bạn chưa được cấp quyền chỉnh sửa hồ sơ nhân sự.",
       });
     }
 
@@ -4114,31 +4144,40 @@ app.put("/api/sheets/danh-sach-nhan-su/:id", async (req, res) => {
       if (!existing) throw new StorageError('Không tìm thấy hồ sơ.', 404);
       version = existing.capNhatLuc || existing.timestamp;
     }
+
+    const ownerEmail = String(existing?.userEmail || '').trim().toLowerCase();
+    if (!isAdmin && ownerEmail !== userEmail) {
+      return res.status(403).json({
+        error: "Từ chối truy cập: Bạn chỉ được phép chỉnh sửa hồ sơ nhân viên do chính tài khoản của bạn đăng ký.",
+      });
+    }
+
+    const canEditSalary = isAdmin || Boolean(userPerms?.ho_so_luong_cnb?.edit);
     const body = personnelFields(req.body);
     if (body.thamQuyen && !['Trưởng địa điểm','Dinh dưỡng viên trưởng','Giám sát trưởng'].includes(body.thamQuyen)) throw new StorageError('Thẩm quyền không hợp lệ.',400);
 
-    // Tính toán lại các khoản phụ cấp và tổng thu nhập nếu có chỉnh sửa số tiền
-    const luongCoBan = body.luongCoBan !== undefined ? Number(body.luongCoBan) : existing.luongCoBan;
-    const phuCapChucVu = body.phuCapChucVu !== undefined ? Number(body.phuCapChucVu) : (existing.phuCapChucVu || 0);
-    const phuCapDienThoai = body.phuCapDienThoai !== undefined ? Number(body.phuCapDienThoai) : (existing.phuCapDienThoai || 0);
-    const troCapTayNghe = body.troCapTayNghe !== undefined ? Number(body.troCapTayNghe) : (existing.troCapTayNghe || 0);
-    const troCapGiaDinh = body.troCapGiaDinh !== undefined ? Number(body.troCapGiaDinh) : (existing.troCapGiaDinh || 0);
-    const thuongChuyenCan = body.thuongChuyenCan !== undefined ? Number(body.thuongChuyenCan) : (existing.thuongChuyenCan || 0);
-    const thuongSangKien = body.thuongSangKien !== undefined ? Number(body.thuongSangKien) : (existing.thuongSangKien || 0);
+    // Tính toán lại các khoản phụ cấp và tổng thu nhập nếu được phép sửa số tiền
+    const luongCoBan = canEditSalary && body.luongCoBan !== undefined ? Number(body.luongCoBan) : existing.luongCoBan;
+    const phuCapChucVu = canEditSalary && body.phuCapChucVu !== undefined ? Number(body.phuCapChucVu) : (existing.phuCapChucVu || 0);
+    const phuCapDienThoai = canEditSalary && body.phuCapDienThoai !== undefined ? Number(body.phuCapDienThoai) : (existing.phuCapDienThoai || 0);
+    const troCapTayNghe = canEditSalary && body.troCapTayNghe !== undefined ? Number(body.troCapTayNghe) : (existing.troCapTayNghe || 0);
+    const troCapGiaDinh = canEditSalary && body.troCapGiaDinh !== undefined ? Number(body.troCapGiaDinh) : (existing.troCapGiaDinh || 0);
+    const thuongChuyenCan = canEditSalary && body.thuongChuyenCan !== undefined ? Number(body.thuongChuyenCan) : (existing.thuongChuyenCan || 0);
+    const thuongSangKien = canEditSalary && body.thuongSangKien !== undefined ? Number(body.thuongSangKien) : (existing.thuongSangKien || 0);
 
-    const phuCapMoiTruong = body.phuCapMoiTruong !== undefined ? Number(body.phuCapMoiTruong) : (existing.phuCapMoiTruong || 0);
-    const phuCapXangXe = body.phuCapXangXe !== undefined ? Number(body.phuCapXangXe) : (existing.phuCapXangXe || 0);
-    const anToanVeSinhVien = body.anToanVeSinhVien !== undefined ? Number(body.anToanVeSinhVien) : (existing.anToanVeSinhVien || 0);
-    const phuCapKinhDoanh = body.phuCapKinhDoanh !== undefined ? Number(body.phuCapKinhDoanh) : (existing.phuCapKinhDoanh || 0);
-    const phuCapNangNhoc = body.phuCapNangNhoc !== undefined ? Number(body.phuCapNangNhoc) : (existing.phuCapNangNhoc || 0);
-    const phuCapPhatSinh = body.phuCapPhatSinh !== undefined ? Number(body.phuCapPhatSinh) : (existing.phuCapPhatSinh || 0);
-    const troCapDacThuFPT = Number(body.troCapDacThuFPT ?? existing.troCapDacThuFPT) || 0;
-    const thuongNangLucAM = Number(body.thuongNangLucAM ?? existing.thuongNangLucAM) || 0;
-    const phuCapNangLuc = Number(body.phuCapNangLuc ?? existing.phuCapNangLuc ?? 0);
+    const phuCapMoiTruong = canEditSalary && body.phuCapMoiTruong !== undefined ? Number(body.phuCapMoiTruong) : (existing.phuCapMoiTruong || 0);
+    const phuCapXangXe = canEditSalary && body.phuCapXangXe !== undefined ? Number(body.phuCapXangXe) : (existing.phuCapXangXe || 0);
+    const anToanVeSinhVien = canEditSalary && body.anToanVeSinhVien !== undefined ? Number(body.anToanVeSinhVien) : (existing.anToanVeSinhVien || 0);
+    const phuCapKinhDoanh = canEditSalary && body.phuCapKinhDoanh !== undefined ? Number(body.phuCapKinhDoanh) : (existing.phuCapKinhDoanh || 0);
+    const phuCapNangNhoc = canEditSalary && body.phuCapNangNhoc !== undefined ? Number(body.phuCapNangNhoc) : (existing.phuCapNangNhoc || 0);
+    const phuCapPhatSinh = canEditSalary && body.phuCapPhatSinh !== undefined ? Number(body.phuCapPhatSinh) : (existing.phuCapPhatSinh || 0);
+    const troCapDacThuFPT = canEditSalary ? (Number(body.troCapDacThuFPT ?? existing.troCapDacThuFPT) || 0) : (Number(existing.troCapDacThuFPT) || 0);
+    const thuongNangLucAM = canEditSalary ? (Number(body.thuongNangLucAM ?? existing.thuongNangLucAM) || 0) : (Number(existing.thuongNangLucAM) || 0);
+    const phuCapNangLuc = canEditSalary ? Number(body.phuCapNangLuc ?? existing.phuCapNangLuc ?? 0) : Number(existing.phuCapNangLuc ?? 0);
     if (!Number.isFinite(phuCapNangLuc) || phuCapNangLuc < 0) throw new StorageError('Phụ cấp năng lực phải là số không âm.',400);
-    const phuCapLuuDong = Number(body.phuCapLuuDong ?? existing.phuCapLuuDong) || 0;
+    const phuCapLuuDong = canEditSalary ? (Number(body.phuCapLuuDong ?? existing.phuCapLuuDong) || 0) : (Number(existing.phuCapLuuDong) || 0);
 
-    const phuCapCoDinh = body.phuCapCoDinh !== undefined
+    const phuCapCoDinh = canEditSalary && body.phuCapCoDinh !== undefined
       ? Number(body.phuCapCoDinh)
       : (phuCapChucVu + phuCapDienThoai + troCapTayNghe + troCapGiaDinh + thuongChuyenCan + thuongSangKien);
 
