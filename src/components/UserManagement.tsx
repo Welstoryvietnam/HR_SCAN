@@ -1572,7 +1572,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-[11px] align-top">
-                  <th className="p-2.5 text-center w-9">
+                  <th className="sticky left-0 z-20 bg-slate-100 p-2.5 text-center w-9 min-w-[36px]">
                     <input
                       type="checkbox"
                       checked={
@@ -1584,8 +1584,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                       className="w-3.5 h-3.5 rounded border-slate-300 accent-purple-600 cursor-pointer"
                     />
                   </th>
-                  <th className="p-2.5 text-center w-12">Mã</th>
-                  <th className="p-2.5 min-w-[230px]">
+                  <th className="sticky left-[36px] z-20 bg-slate-100 p-2.5 text-center w-12 min-w-[48px]">Mã</th>
+                  <th className="sticky left-[84px] z-20 bg-slate-100 p-2.5 min-w-[250px] w-[250px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)]">
                     <div>Danh sách Tính năng / Nghiệp vụ</div>
                     <div className="text-[10px] font-normal text-slate-500 mt-0.5">
                       Tích chọn Đọc / Thêm / Sửa / Xóa cho cả 6 vai trò
@@ -1711,11 +1711,15 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                         </tr>
                       )}
                       <tr
-                        className={`transition ${
+                        className={`group transition ${
                           isRowSelected ? 'bg-purple-50/40' : 'hover:bg-slate-50/80'
                         }`}
                       >
-                        <td className="p-2 text-center">
+                        <td
+                          className={`sticky left-0 z-10 p-2 text-center w-9 min-w-[36px] ${
+                            isRowSelected ? 'bg-purple-50' : 'bg-white group-hover:bg-slate-50'
+                          }`}
+                        >
                           <input
                             type="checkbox"
                             checked={isRowSelected}
@@ -1723,10 +1727,18 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
                             className="w-3.5 h-3.5 rounded border-slate-300 accent-purple-600 cursor-pointer"
                           />
                         </td>
-                        <td className="p-2 font-mono text-center font-bold text-slate-600">
+                        <td
+                          className={`sticky left-[36px] z-10 p-2 font-mono text-center font-bold text-slate-600 w-12 min-w-[48px] ${
+                            isRowSelected ? 'bg-purple-50' : 'bg-white group-hover:bg-slate-50'
+                          }`}
+                        >
                           {mod.code}
                         </td>
-                        <td className="p-2.5">
+                        <td
+                          className={`sticky left-[84px] z-10 p-2.5 min-w-[250px] w-[250px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] ${
+                            isRowSelected ? 'bg-purple-50' : 'bg-white group-hover:bg-slate-50'
+                          }`}
+                        >
                           <div className="font-bold text-slate-900 leading-snug">{mod.name}</div>
                           <div className="text-[10px] text-slate-500 mt-0.5 leading-relaxed">
                             {mod.description}
@@ -1780,8 +1792,10 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-[11px] align-top">
-                  <th className="p-2.5 text-center w-12">Mã</th>
-                  <th className="p-2.5 min-w-[230px]">Danh sách Tính năng / Nghiệp vụ</th>
+                  <th className="sticky left-0 z-20 bg-slate-100 p-2.5 text-center w-12 min-w-[48px]">Mã</th>
+                  <th className="sticky left-[48px] z-20 bg-slate-100 p-2.5 min-w-[260px] w-[260px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)]">
+                    Danh sách Tính năng / Nghiệp vụ
+                  </th>
                   {displayAccounts.map((acc) => {
                     const roleKey = resolveAccountRoleKey(acc);
                     const roleDef = getRoleDefinition(roleKey);
@@ -1823,11 +1837,11 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {SYSTEM_MODULES.map((mod) => (
-                  <tr key={mod.id} className="hover:bg-slate-50/80 transition">
-                    <td className="p-2.5 font-mono text-center font-bold text-slate-500">
+                  <tr key={mod.id} className="group hover:bg-slate-50/80 transition">
+                    <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 p-2.5 font-mono text-center font-bold text-slate-500 w-12 min-w-[48px]">
                       {mod.code}
                     </td>
-                    <td className="p-2.5">
+                    <td className="sticky left-[48px] z-10 bg-white group-hover:bg-slate-50 p-2.5 min-w-[260px] w-[260px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)]">
                       <div className="font-bold text-slate-900">{mod.name}</div>
                       <div className="text-[10px] text-slate-500 mt-0.5">{mod.description}</div>
                     </td>
