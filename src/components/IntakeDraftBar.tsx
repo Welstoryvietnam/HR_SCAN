@@ -21,15 +21,33 @@ interface Props {
 export function IntakeDraftBar({showIntro=true,busy,disabled,completed,status,activeId,savedAt,drafts,error,onSave,onRefresh,onOpen,onDiscard,onNew}: Props) {
   const [expanded,setExpanded] = useState(false);
   const [discardId,setDiscardId] = useState<string|null>(null);
+  const latestReadyDraft = !activeId ? drafts.find(d => d.ready !== false) : undefined;
   return <section aria-label="Lưu tạm và tiếp tục trên thiết bị khác" className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       {showIntro && <div><h3 className="text-sm font-bold text-indigo-950">Lưu tạm & tiếp tục trên thiết bị khác</h3><p className="mt-1 text-xs text-slate-600">Lưu cả thông tin và ảnh/PDF vào bản nháp riêng của tài khoản. Trên thiết bị khác, đăng nhập rồi mở “Bản nháp của tôi”.</p></div>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={disabled || busy || completed} onClick={onSave} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><CloudUpload className="h-4 w-4" />{busy ? 'Đang đồng bộ…' : 'Lưu tạm'}</button>
-        <button type="button" disabled={busy} onClick={() => {setExpanded(!expanded);if (!expanded) onRefresh();}} aria-expanded={expanded} className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm text-indigo-800 disabled:opacity-50"><FolderOpen className="h-4 w-4" />Bản nháp của tôi</button>
-        {activeId && <button type="button" disabled={busy || disabled} onClick={onNew} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 disabled:opacity-50">Tạo đợt nhập mới</button>}
+        <button type="button" disabled={disabled || busy || completed} onClick={onSave} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"><CloudUpload className="h-4 w-4" />{busy ? 'Đang đồng bộ…' : 'Lưu tạm'}</button>
+        <button type="button" disabled={busy} onClick={() => {setExpanded(!expanded);if (!expanded) onRefresh();}} aria-expanded={expanded} className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-800 disabled:opacity-50 cursor-pointer"><FolderOpen className="h-4 w-4" />Bản nháp của tôi{drafts.length > 0 ? <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-bold">{drafts.length}</span> : null}</button>
+        {activeId && <button type="button" disabled={busy || disabled} onClick={onNew} className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs text-slate-600 disabled:opacity-50 cursor-pointer">Tạo đợt nhập mới</button>}
       </div>
     </div>
+    {latestReadyDraft && (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-950">
+        <div>
+          <span className="font-bold">Có bản nháp đang làm dở từ thiết bị/phiên trước:</span>{' '}
+          <span className="font-semibold text-indigo-900">{latestReadyDraft.title}</span>{' '}
+          <span className="text-amber-800">(Bước {latestReadyDraft.step} • {latestReadyDraft.employeeCount} nhân viên • {latestReadyDraft.documentCount} tài liệu • {new Date(latestReadyDraft.timestamp).toLocaleString('vi-VN')})</span>
+        </div>
+        <button
+          type="button"
+          disabled={busy || disabled}
+          onClick={() => onOpen(latestReadyDraft)}
+          className="rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          Tiếp tục ngay
+        </button>
+      </div>
+    )}
     <p role="status" className="text-xs text-indigo-800">{busy ? status : savedAt ? `Đã lưu tạm lúc ${new Date(savedAt).toLocaleString('vi-VN')}. Nếu chỉnh sửa thêm, hãy bấm Lưu tạm trước khi đổi thiết bị.` : 'Bấm Lưu tạm trước khi rời thiết bị. Bản nháp chưa phải hồ sơ đã hoàn tất.'}</p>
     <p className="text-xs text-slate-500">Tối đa 20 bản nháp/tài khoản, 16 MB/bản nháp. Ảnh/PDF tạm sẽ được xóa khi hoàn tất lưu hồ sơ hoặc khi bạn bỏ bản nháp.</p>
     {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}

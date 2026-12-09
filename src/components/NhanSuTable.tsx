@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NhanSuRecord, UserProfile, TieuChuanLuongItem } from '../types';
+import { NhanSuRecord, UserProfile, TieuChuanLuongItem, KhoiNode } from '../types';
 import { exportBienDongNhanSuExcel } from '../utils/excelExport';
 import { exportHouseholdAppendix } from '../utils/householdExport';
 import { safeFetchJson } from '../utils/apiHelper';
@@ -33,6 +33,7 @@ interface NhanSuTableProps {
   onDeleteRecord?: (id: string) => Promise<void>;
   onEditRecord?: (updatedRecord: NhanSuRecord) => Promise<boolean>;
   tieuChuanLuongList?: TieuChuanLuongItem[];
+  organizationHierarchy?: KhoiNode[];
 }
 
 interface RoleFeaturePermissions {
@@ -100,6 +101,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
   onDeleteRecord,
   onEditRecord,
   tieuChuanLuongList = [],
+  organizationHierarchy = [],
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedKhoiFilter, setSelectedKhoiFilter] = useState('');
@@ -109,8 +111,8 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Hỗ trợ kiểm tra cả currentUser.role và currentUser.hrmRole cho vai trò 'nhan_vien_y_te'
-  const isRealAdmin = currentUser.role === 'admin';
+  // Hỗ trợ kiểm tra cả currentUser.role và currentUser.hrmRole cho vai trò 'nhan_vien_y_te' / 'admin'
+  const isRealAdmin = currentUser.role === 'admin' || currentUser.hrmRole === 'admin';
   const [adminPreviewRole, setAdminPreviewRole] = useState<'admin' | 'nhan_vien_y_te' | 'nhan_vien_tuyen_dung'>('admin');
   const [showPermissionPanel, setShowPermissionPanel] = useState(false);
 
@@ -1635,6 +1637,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
         <EditRecordModal
           record={recordToEdit}
           tieuChuanLuongList={tieuChuanLuongList}
+          organizationHierarchy={organizationHierarchy}
           onClose={() => setRecordToEdit(null)}
           onSave={async (updated) => {
             if (onEditRecord) {

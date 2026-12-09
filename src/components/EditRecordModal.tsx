@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { NhanSuRecord, TieuChuanLuongItem } from '../types';
+import React, { useState, useMemo } from 'react';
+import { NhanSuRecord, TieuChuanLuongItem, KhoiNode } from '../types';
+import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
+import { HouseholdMembersEditor } from './HouseholdMembersEditor';
 import {
   X,
   Save,
@@ -8,6 +10,7 @@ import {
   Briefcase,
   DollarSign,
   User,
+  Users,
   Calendar,
   Phone,
   MapPin,
@@ -18,6 +21,7 @@ import {
 interface EditRecordModalProps {
   record: NhanSuRecord;
   tieuChuanLuongList?: TieuChuanLuongItem[];
+  organizationHierarchy?: KhoiNode[];
   onClose: () => void;
   onSave: (updatedRecord: NhanSuRecord) => Promise<boolean>;
 }
@@ -25,12 +29,24 @@ interface EditRecordModalProps {
 export const EditRecordModal: React.FC<EditRecordModalProps> = ({
   record,
   tieuChuanLuongList = [],
+  organizationHierarchy = [],
   onClose,
   onSave,
 }) => {
+  const orgTree = organizationHierarchy.length > 0 ? organizationHierarchy : DEFAULT_ORGANIZATION_HIERARCHY;
   const [formData, setFormData] = useState<NhanSuRecord>({ ...record });
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const availableBans = useMemo(() => {
+    const khoiNode = orgTree.find((k) => k.name === formData.khoi);
+    return khoiNode?.bans || [];
+  }, [orgTree, formData.khoi]);
+
+  const availablePhongs = useMemo(() => {
+    const banNode = availableBans.find((b) => b.name === formData.ban);
+    return banNode?.phongs || [];
+  }, [availableBans, formData.ban]);
 
   // Tự động tính toán phụ cấp và tổng thu nhập khi các giá trị lương thay đổi
   const calcTongPhuCapCoDinh = () => {
@@ -242,6 +258,77 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                 />
               </div>
 
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Ngày hết hạn CCCD</label>
+                <input
+                  type="text"
+                  value={formData.ngayHetHanCCCD || ''}
+                  onChange={(e) => handleChange('ngayHetHanCCCD', e.target.value)}
+                  placeholder="DD/MM/YYYY"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Dân tộc</label>
+                <input
+                  type="text"
+                  value={formData.danToc || ''}
+                  onChange={(e) => handleChange('danToc', e.target.value)}
+                  placeholder="Kinh, Tày..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Tình trạng hôn nhân</label>
+                <select
+                  value={formData.tinhTrangHonNhan || ''}
+                  onChange={(e) => handleChange('tinhTrangHonNhan', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white"
+                >
+                  <option value="">-- Chọn --</option>
+                  <option value="Độc thân">Độc thân</option>
+                  <option value="Đã kết hôn">Đã kết hôn</option>
+                  <option value="Khác">Khác</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Email cá nhân</label>
+                <input
+                  type="email"
+                  value={formData.emailCaNhan || ''}
+                  onChange={(e) => handleChange('emailCaNhan', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Trình độ học vấn</label>
+                <input
+                  type="text"
+                  value={formData.hocVan || (formData as any).trinhDoHocVan || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData((prev) => ({ ...prev, hocVan: val, trinhDoHocVan: val } as NhanSuRecord));
+                  }}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Nguồn địa chỉ</label>
+                <select
+                  value={formData.nguonDiaChi || 'VNeID'}
+                  onChange={(e) => handleChange('nguonDiaChi', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white"
+                >
+                  <option value="VNeID">VNeID</option>
+                  <option value="CCCD">CCCD</option>
+                </select>
+              </div>
+
               <div className="sm:col-span-3">
                 <label className="block text-slate-600 font-medium mb-1">Nơi cấp</label>
                 <input
@@ -273,6 +360,16 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 font-medium text-slate-800"
                 />
               </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-slate-600 font-medium mb-1">Địa chỉ tạm trú</label>
+                <input
+                  type="text"
+                  value={formData.diaChiTamTru || ''}
+                  onChange={(e) => handleChange('diaChiTamTru', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
             </div>
           </div>
 
@@ -280,38 +377,133 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider pb-1 border-b border-slate-100">
               <Building className="w-4 h-4 text-emerald-600" />
-              <span>2. Cơ cấu tổ chức & Vị trí làm việc</span>
+              <span>2. Cơ cấu tổ chức, Hợp đồng & Vị trí làm việc</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
                 <label className="block text-slate-600 font-medium mb-1">Khối</label>
-                <input
-                  type="text"
+                <select
                   value={formData.khoi || ''}
-                  onChange={(e) => handleChange('khoi', e.target.value)}
-                  placeholder="Ví dụ: FD MANAGEMENT"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
-                />
+                  onChange={(e) => {
+                    const nextKhoi = e.target.value;
+                    const kNode = orgTree.find((k) => k.name === nextKhoi);
+                    const nextBan = kNode?.bans?.[0]?.name || '';
+                    const nextPhong = kNode?.bans?.[0]?.phongs?.[0]?.name || '';
+                    setFormData((prev) => ({ ...prev, khoi: nextKhoi, ban: nextBan, phong: nextPhong }));
+                  }}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white"
+                >
+                  <option value="">-- Chọn Khối --</option>
+                  {formData.khoi && !orgTree.some((k) => k.name === formData.khoi) && (
+                    <option value={formData.khoi}>{formData.khoi}</option>
+                  )}
+                  {orgTree.map((k) => (
+                    <option key={k.id} value={k.name}>{k.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-slate-600 font-medium mb-1">Ban</label>
+                <select
+                  value={formData.ban || ''}
+                  onChange={(e) => {
+                    const nextBan = e.target.value;
+                    const bNode = availableBans.find((b) => b.name === nextBan);
+                    const nextPhong = bNode?.phongs?.[0]?.name || '';
+                    setFormData((prev) => ({ ...prev, ban: nextBan, phong: nextPhong }));
+                  }}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white"
+                >
+                  <option value="">-- Chọn Ban --</option>
+                  {formData.ban && !availableBans.some((b) => b.name === formData.ban) && (
+                    <option value={formData.ban}>{formData.ban}</option>
+                  )}
+                  {availableBans.map((b) => (
+                    <option key={b.id} value={b.name}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Phòng / Bếp</label>
+                <select
+                  value={formData.phong || ''}
+                  onChange={(e) => handleChange('phong', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white font-semibold"
+                >
+                  <option value="">-- Chọn Phòng / Bếp --</option>
+                  {formData.phong && !availablePhongs.some((p) => p.name === formData.phong) && (
+                    <option value={formData.phong}>{formData.phong}</option>
+                  )}
+                  {availablePhongs.map((p) => (
+                    <option key={p.id} value={p.name}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Mã nhân viên</label>
                 <input
                   type="text"
-                  value={formData.ban || ''}
-                  onChange={(e) => handleChange('ban', e.target.value)}
-                  placeholder="Ví dụ: LOGISTICS"
+                  value={(formData as any).maNhanVien || ''}
+                  onChange={(e) => handleChange('maNhanVien' as keyof NhanSuRecord, e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Ngày vào làm</label>
+                <input
+                  type="text"
+                  value={formData.ngayVaoLam || ''}
+                  onChange={(e) => handleChange('ngayVaoLam', e.target.value)}
+                  placeholder="DD/MM/YYYY"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
                 />
               </div>
+
               <div>
-                <label className="block text-slate-600 font-medium mb-1">Phòng</label>
+                <label className="block text-slate-600 font-medium mb-1">Tình trạng hồ sơ</label>
                 <input
                   type="text"
-                  value={formData.phong || ''}
-                  onChange={(e) => handleChange('phong', e.target.value)}
-                  placeholder="Ví dụ: LOGISTICS"
+                  value={formData.tinhTrangHoSo || ''}
+                  onChange={(e) => handleChange('tinhTrangHoSo', e.target.value)}
+                  placeholder="Đủ hồ sơ / Thiếu..."
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
                 />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Điểm làm việc</label>
+                <input
+                  type="text"
+                  value={formData.diemLamViec || ''}
+                  onChange={(e) => handleChange('diemLamViec', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Loại hợp đồng</label>
+                <input
+                  type="text"
+                  value={formData.loaiHopDong || ''}
+                  onChange={(e) => handleChange('loaiHopDong', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Thẩm quyền</label>
+                <select
+                  value={formData.thamQuyen || ''}
+                  onChange={(e) => handleChange('thamQuyen', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 bg-white"
+                >
+                  <option value="">Không</option>
+                  <option value="Trưởng địa điểm">Trưởng địa điểm</option>
+                  <option value="Dinh dưỡng viên trưởng">Dinh dưỡng viên trưởng</option>
+                  <option value="Giám sát trưởng">Giám sát trưởng</option>
+                </select>
               </div>
 
               <div>
@@ -478,11 +670,51 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-600 font-medium mb-1">PC Kinh doanh / Nặng nhọc</label>
+                <label className="block text-slate-600 font-medium mb-1">PC Kinh doanh</label>
                 <input
                   type="number"
-                  value={(formData.phuCapKinhDoanh || 0) + (formData.phuCapNangNhoc || 0)}
+                  value={formData.phuCapKinhDoanh || 0}
                   onChange={(e) => handleChange('phuCapKinhDoanh', Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">PC Nặng nhọc</label>
+                <input
+                  type="number"
+                  value={formData.phuCapNangNhoc || 0}
+                  onChange={(e) => handleChange('phuCapNangNhoc', Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Trợ cấp đặc thù (FPT)</label>
+                <input
+                  type="number"
+                  value={formData.troCapDacThuFPT || 0}
+                  onChange={(e) => handleChange('troCapDacThuFPT', Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Thưởng năng lực AM</label>
+                <input
+                  type="number"
+                  value={formData.thuongNangLucAM || 0}
+                  onChange={(e) => handleChange('thuongNangLucAM', Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">Phụ cấp lưu động</label>
+                <input
+                  type="number"
+                  value={formData.phuCapLuuDong || 0}
+                  onChange={(e) => handleChange('phuCapLuuDong', Number(e.target.value) || 0)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-blue-600"
                 />
               </div>
@@ -509,6 +741,20 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* PHẦN 4: THÀNH VIÊN HỘ GIA ĐÌNH */}
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center gap-2 font-bold text-slate-800 uppercase tracking-wider pb-1 border-b border-slate-100">
+              <Users className="w-4 h-4 text-indigo-600" />
+              <span>4. Thông tin Thành viên Hộ gia đình (VNeID)</span>
+            </div>
+            <HouseholdMembersEditor
+              members={Array.isArray(formData.thanhVienHoGiaDinh) ? formData.thanhVienHoGiaDinh : []}
+              onChange={(members) => handleChange('thanhVienHoGiaDinh', members)}
+              employeeNumber={1}
+              permanentAddress={formData.diaChiThuongTru || ''}
+            />
           </div>
 
           {/* Ghi chú */}

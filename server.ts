@@ -1091,6 +1091,41 @@ interface MemoryDraft {
   parts: Map<string, string>;
 }
 const inMemoryDrafts = new Map<string, MemoryDraft>();
+const LOCAL_DRAFTS_FILE = path.resolve(process.cwd(), 'data', 'intake-drafts.json');
+
+function loadPersistedLocalDrafts() {
+  try {
+    if (!fs.existsSync(LOCAL_DRAFTS_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(LOCAL_DRAFTS_FILE, 'utf8'));
+    if (!Array.isArray(raw)) return;
+    for (const item of raw) {
+      if (!item?.id || !item?.userEmail) continue;
+      const parts = new Map<string, string>(
+        Array.isArray(item.parts) ? item.parts : []
+      );
+      inMemoryDrafts.set(item.id, { ...item, parts });
+    }
+  } catch (err) {
+    console.warn('[Drafts] Could not load persisted local drafts:', (err as Error).message);
+  }
+}
+
+function persistLocalDrafts() {
+  try {
+    fs.mkdirSync(path.dirname(LOCAL_DRAFTS_FILE), { recursive: true });
+    const serialized = Array.from(inMemoryDrafts.values()).map((d) => ({
+      ...d,
+      parts: Array.from(d.parts.entries()),
+    }));
+    fs.writeFileSync(LOCAL_DRAFTS_FILE, JSON.stringify(serialized), 'utf8');
+  } catch (err: any) {
+    if (err?.code !== 'EROFS' && err?.code !== 'EACCES') {
+      console.warn('[Drafts] Could not persist local drafts:', err?.message || err);
+    }
+  }
+}
+
+loadPersistedLocalDrafts();
 
 const memoryDraftStore = {
   async summaries(email: string) {
@@ -1171,6 +1206,7 @@ const memoryDraftStore = {
     }
     draft.timestamp = new Date().toISOString();
     draft.version = new Date().toISOString();
+    persistLocalDrafts();
     return { id, title: draft.title, step: draft.step, employeeCount: draft.employeeCount, documentCount: draft.documentCount, timestamp: draft.timestamp, version: draft.version, chunkCount: draft.chunkCount, byteLength: draft.byteLength, revision: draft.revision };
   },
   async open(email: string, id: string) {
@@ -1189,6 +1225,7 @@ const memoryDraftStore = {
     const draft = inMemoryDrafts.get(id);
     if (!draft || draft.userEmail !== email) throw new StorageError('Không tìm thấy bản nháp của tài khoản này.', 404);
     inMemoryDrafts.delete(id);
+    persistLocalDrafts();
     return { success: true };
   }
 };

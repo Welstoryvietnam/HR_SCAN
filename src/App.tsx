@@ -255,27 +255,74 @@ export default function App() {
     }
   };
 
+  const syncDraftStepQuietly = async (
+    targetStep: number,
+    employeesList: BatchEmployeeDraft[],
+    groupsList: EmployeeDocumentGroup[],
+    formSnapshot?: IntakeFormDraft
+  ) => {
+    const owner = currentUser?.email;
+    const hasContent =
+      employeesList.length > 0 ||
+      groupsList.some((group) => group.documents.length > 0);
+    if (!owner || draftCompleted || !hasContent) return;
+    try {
+      const saved = await saveIntakeDraft(
+        {
+          step: Math.min(Math.max(1, targetStep), 3),
+          employees: employeesList,
+          groups: groupsList,
+          form: formSnapshot,
+        },
+        activeDraftRef.current,
+        (draft) => {
+          if (draftOwner.current === owner) {
+            activeDraftRef.current = draft;
+            setActiveDraft(draft);
+          }
+        },
+        (message) => {
+          if (draftOwner.current === owner) setDraftStatus(message);
+        }
+      );
+      if (draftOwner.current !== owner) return;
+      const active = { id: saved.id, version: saved.version };
+      activeDraftRef.current = active;
+      setActiveDraft(active);
+      setDraftSavedAt(saved.timestamp);
+      setDraftStatus(`Đã tự đồng bộ Bước ${Math.min(Math.max(1, targetStep), 3)} lên cloud.`);
+      setDrafts((previous) => [saved, ...previous.filter((item) => item.id !== saved.id)]);
+    } catch {
+      // ignore background auto-sync error; user can still click Lưu tạm manually
+    }
+  };
+
   const draftReader = useRef<{read: () => IntakeFormDraft}>(null);
   const changeSopStep = (step:number) => {
     const normalizedStep = step > 3 ? 3 : Math.max(1, step);
-    if (normalizedStep === 1 && draftReader.current) setDraftFormState(draftReader.current.read());
+    const currentForm = draftReader.current ? draftReader.current.read() : draftFormState;
+    if (normalizedStep === 1 && draftReader.current) setDraftFormState(currentForm);
     if (normalizedStep >= 2 && currentSopStep === 1) {
       setImages(employeeGroups.flatMap(group => group.documents));
       syncExtractedFromFirstBatch(batchEmployees);
     }
     setCurrentSopStep(normalizedStep);
+    void syncDraftStepQuietly(normalizedStep, batchEmployees, employeeGroups, currentForm);
   };
   const draftOwner = useRef(currentUser?.email);
   draftOwner.current = currentUser?.email;
 
-  const refreshDrafts = async () => {
+  const refreshDrafts = async (silent = false) => {
     const owner = currentUser?.email;
-    setDraftBusy(true);setDraftStatus('Đang tải danh sách bản nháp…');setDraftError('');
+    if (!owner) return;
+    if (!silent) {
+      setDraftBusy(true);setDraftStatus('Đang tải danh sách bản nháp…');setDraftError('');
+    }
     try {
       const list = await draftRequest<IntakeDraftSummary[]>('');
       if (draftOwner.current === owner) setDrafts(list);
-    } catch (error) {if (draftOwner.current === owner) setDraftError((error as Error).message);}
-    finally {if (draftOwner.current === owner) setDraftBusy(false);}
+    } catch (error) {if (!silent && draftOwner.current === owner) setDraftError((error as Error).message);}
+    finally {if (!silent && draftOwner.current === owner) setDraftBusy(false);}
   };
   const saveDraft = async () => {
     if (draftBusy || isSaving || uploaderBusy || !currentUser || draftCompleted) return;
@@ -471,13 +518,19 @@ export default function App() {
       loadTieuChuanLuong();
       loadOrganizationHierarchy();
       loadRecords(currentUser.email);
+      void refreshDrafts(true);
     }
   }, [currentUser?.email]);
 
-  // Refresh the saved list when returning to this device or browser tab.
+  // Refresh the saved list & drafts when returning to this device or browser tab.
   useEffect(() => {
     if (!currentUser?.email) return;
-    const refresh = () => { if (document.visibilityState === 'visible') void loadRecords(currentUser.email); };
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        void loadRecords(currentUser.email);
+        void refreshDrafts(true);
+      }
+    };
     window.addEventListener('focus',refresh);
     document.addEventListener('visibilitychange',refresh);
     return () => { window.removeEventListener('focus',refresh); document.removeEventListener('visibilitychange',refresh); };
@@ -1070,6 +1123,37 @@ export default function App() {
             )}
 
             <fieldset disabled={draftBusy || isSaving} className="min-w-0 space-y-4 px-8 py-6 rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:shadow-lg">
+            {/* Thanh Lưu tạm & Tiếp tục trên thiết bị khác */}
+            <IntakeDraftBar
+              busy={draftBusy}
+              disabled={uploaderBusy || isSaving}
+              completed={draftCompleted}
+              status={draftStatus}
+              activeId={activeDraft?.id}
+              savedAt={draftSavedAt}
+              drafts={drafts}
+              error={draftError}
+              onSave={() => void saveDraft()}
+              onRefresh={() => void refreshDrafts(false)}
+              onOpen={(draft) => void openDraft(draft)}
+              onDiscard={(draft) => void discardDraft(draft)}
+              onNew={() => {
+                setImages([]);
+                setExtractedData(null);
+                setBatchEmployees([]);
+                setEmployeeGroups([]);
+                setSingleIntakeInfo({});
+                setActiveDraft(null);
+                setDraftSavedAt('');
+                setDraftCompleted(false);
+                setDraftStatus('');
+                setDraftError('');
+                setDraftFormState(undefined);
+                setFormGeneration((previous) => previous + 1);
+                setCurrentSopStep(1);
+              }}
+            />
+
             {/* Thanh tiến trình SOP 3 Bước */}
             <SopProgressHeader
               currentStep={currentSopStep}
@@ -1103,6 +1187,7 @@ export default function App() {
                     setBatchEmployees(list);
                     syncExtractedFromFirstBatch(list);
                     setCurrentSopStep(2);
+                    void syncDraftStepQuietly(2, list, employeeGroups, undefined);
                   }}
                 />
               </div>
@@ -1179,6 +1264,7 @@ export default function App() {
               onDeleteRecord={isAdmin ? handleDeleteRecord : undefined}
               onEditRecord={isAdmin ? handleEditRecord : undefined}
               tieuChuanLuongList={tieuChuanLuong}
+              organizationHierarchy={organizationHierarchy}
             />
           </div>
         )}
