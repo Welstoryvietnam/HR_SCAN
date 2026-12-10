@@ -39,7 +39,7 @@ export const isStep3ConfirmedLocked = (reg: HealthStepLockableRecord): boolean =
 export const isStep2LockedForUser = (
   reg: HealthStepLockableRecord,
   isAdmin: boolean
-): boolean => !isAdmin && isStep3ConfirmedLocked(reg);
+): boolean => !isAdmin && (isStep3Pushed(reg) || isStep3ConfirmedLocked(reg));
 
 export const getStep3ChoiceShortLabel = (choice?: Step3DecisionChoice): string => {
   if (choice === 'chuyen_nhan_vien_moi') return 'Chuyển NV mới';

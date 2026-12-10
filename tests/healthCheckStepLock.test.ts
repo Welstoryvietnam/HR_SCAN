@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyStep2ItemPatch,
   applyStep2PushToStep3,
   canPushToStep3,
+  isStep2LockedForUser,
   isStep3Pushed,
   type HealthStepLockableRecord,
 } from '../src/utils/healthCheckStepLock';
@@ -61,4 +63,47 @@ test('Tương thích ngược với hồ sơ cũ đã có luaChonSauKham hoặc 
 
   assert.equal(isStep3Pushed(legacyRecord), true);
   assert.equal(canPushToStep3(legacyRecord), false);
+});
+
+test('Sau khi xác nhận & đẩy Bước 3, nhân viên y tế không thể đổi kết quả; Admin vẫn sửa được', () => {
+  const initialList: HealthStepLockableRecord[] = [
+    {
+      id: 'reg-1',
+      hoVaTen: 'ĐINH THỊ HƯƠNG',
+      ngayHenKham: '2026-12-09',
+      ngayKhamSucKhoe: '2026-12-09',
+      trangThai: 'Đã khám (Đạt)',
+    },
+  ];
+
+  const pushed = applyStep2PushToStep3(
+    initialList,
+    ['reg-1'],
+    'yt.nguyen@welstory.com',
+    '2026-12-10T02:00:00.000Z'
+  );
+
+  // Nhân viên y tế thường bị khóa sửa kết quả và ngày khám
+  assert.equal(isStep2LockedForUser(pushed.nextList[0], false), true);
+  const staffAttempt = applyStep2ItemPatch(
+    pushed.nextList,
+    pushed.nextList,
+    'reg-1',
+    { trangThai: 'Đã khám (không đạt)' },
+    false
+  );
+  assert.equal(staffAttempt.blockedLockedFields, true);
+  assert.equal(staffAttempt.nextDrafts[0].trangThai, 'Đã khám (Đạt)');
+
+  // Admin vẫn sửa được
+  assert.equal(isStep2LockedForUser(pushed.nextList[0], true), false);
+  const adminAttempt = applyStep2ItemPatch(
+    pushed.nextList,
+    pushed.nextList,
+    'reg-1',
+    { trangThai: 'Đã khám (không đạt)' },
+    true
+  );
+  assert.equal(adminAttempt.blockedLockedFields, false);
+  assert.equal(adminAttempt.nextDrafts[0].trangThai, 'Đã khám (không đạt)');
 });

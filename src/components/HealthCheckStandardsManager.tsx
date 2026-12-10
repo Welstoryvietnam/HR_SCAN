@@ -1818,7 +1818,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     if (blockedLockedFields) {
       showToast(
         'error',
-        'Ứng viên đã được Tuyển dụng lưu lựa chọn tại Bước 3 nên Trạng thái & Ngày khám đã bị khóa. Bạn vẫn có thể sửa Ghi chú hoặc liên hệ Admin.'
+        'Ứng viên đã xác nhận & đẩy sang Bước 3 nên Kết quả KSK & Ngày khám đã bị khóa. Bạn vẫn có thể sửa Ghi chú hoặc liên hệ Admin.'
       );
     }
 
@@ -4635,7 +4635,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                     <th className="p-3 text-center w-12">STT</th>
                     <th className="p-3 min-w-[160px]">Họ và tên ứng viên</th>
                     <th className="p-3 min-w-[140px]">Vị trí việc làm</th>
-                    <th className="p-3 min-w-[150px]">Nhà cung cấp khám</th>
+                    <th className="p-3 min-w-[190px]">Nhà cung cấp khám</th>
                     <th className="p-3 text-center min-w-[115px]">Ngày hẹn khám</th>
                     <th className="p-3 text-center min-w-[145px] bg-blue-50/60 text-blue-900">
                       Ngày khám sức khỏe
@@ -4714,7 +4714,27 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             <div className="text-[10px] text-slate-500 font-medium">Phòng: {reg.phong}</div>
                           )}
                         </td>
-                        <td className="p-3 text-slate-700">{reg.nhaCungCap}</td>
+                        <td className="p-2.5 text-slate-700">
+                          <select
+                            value={reg.nhaCungCap || ''}
+                            onChange={(e) =>
+                              handleUpdateTrackingItem(reg.id, { nhaCungCap: e.target.value })
+                            }
+                            title="Chọn lại nhà cung cấp / phòng khám nếu tuyển dụng đăng ký sai"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 focus:border-[#1a73e8] rounded-lg text-xs text-slate-800 outline-none cursor-pointer"
+                          >
+                            {!reg.nhaCungCap && <option value="">-- Chọn phòng khám --</option>}
+                            {reg.nhaCungCap &&
+                              !providers.some((p) => p.tenNhaCungCap === reg.nhaCungCap) && (
+                                <option value={reg.nhaCungCap}>{reg.nhaCungCap}</option>
+                              )}
+                            {providers.map((prov) => (
+                              <option key={prov.id} value={prov.tenNhaCungCap}>
+                                {prov.tenNhaCungCap}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
                         <td className="p-3 text-center font-mono font-bold text-slate-700">{reg.ngayHenKham}</td>
                         <td className="p-2.5 text-center bg-blue-50/20">
                           <input
@@ -4723,7 +4743,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             disabled={isRowLockedForUser}
                             title={
                               isRowLockedForUser
-                                ? 'Đã chốt tiếp nhận ở Bước 3 — không thể đổi ngày khám (chỉ Admin sửa được hoặc bỏ chọn tại Bước 3 để mở khóa)'
+                                ? 'Đã xác nhận & đẩy sang Bước 3 — không thể đổi ngày khám (chỉ Admin sửa được)'
                                 : 'Chọn ngày khám sức khỏe thực tế'
                             }
                             onChange={(e) =>
@@ -4758,7 +4778,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               disabled={isRowLockedForUser}
                               title={
                                 isRowLockedForUser
-                                  ? 'Đã chốt tiếp nhận ở Bước 3 — không thể thay đổi trạng thái (chỉ Admin sửa được hoặc bỏ chọn tại Bước 3 để mở khóa)'
+                                  ? 'Đã xác nhận & đẩy sang Bước 3 — không thể đổi kết quả khám (chỉ Admin sửa được)'
                                   : 'Chọn trạng thái kết quả khám sức khỏe'
                               }
                               onChange={(e) => {
@@ -4794,19 +4814,24 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             {isRowLockedForUser && (
                               <span
                                 className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"
-                                title="Tuyển dụng đã bấm Lưu lựa chọn ở Bước 3. Bỏ chọn ở Bước 3 hoặc liên hệ Admin để mở khóa."
+                                title="Đã xác nhận kết quả & đẩy sang Bước 3. Liên hệ Admin nếu cần chỉnh sửa."
                               >
                                 <Lock className="w-3 h-3 shrink-0" />
                                 <span>
-                                  Đã khóa Bước 3{step3ChoiceText ? ` · ${step3ChoiceText}` : ''}
+                                  {step3Confirmed
+                                    ? `Đã khóa Bước 3${step3ChoiceText ? ` · ${step3ChoiceText}` : ''}`
+                                    : 'Đã khóa (Đã đẩy Bước 3)'}
                                 </span>
                               </span>
                             )}
-                            {!isRowLockedForUser && step3Confirmed && isAdmin && (
+                            {!isRowLockedForUser && (step3Confirmed || pushedToStep3) && isAdmin && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
                                 <Lock className="w-3 h-3 shrink-0 text-amber-600" />
                                 <span>
-                                  Đã chốt Bước 3{step3ChoiceText ? ` (${step3ChoiceText})` : ''} · Quyền Admin
+                                  {step3Confirmed
+                                    ? `Đã chốt Bước 3${step3ChoiceText ? ` (${step3ChoiceText})` : ''}`
+                                    : 'Đã đẩy Bước 3'}{' '}
+                                  · Quyền Admin
                                 </span>
                               </span>
                             )}
@@ -4865,7 +4890,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               type="button"
                               disabled
                               className="p-1.5 rounded text-slate-300 cursor-not-allowed"
-                              title="Đã chốt Bước 3 — không thể xóa ứng viên này"
+                              title="Đã xác nhận đẩy Bước 3 — không thể xóa ứng viên này"
                             >
                               <Lock className="w-4 h-4" />
                             </button>
@@ -5379,26 +5404,26 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               </div>
 
               {isAdmin && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleResetDefaultProviders}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition border border-slate-300/60"
-                    title="Nạp lại danh mục 17 Nhà cung cấp chuẩn ban đầu"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
-                    <span>Nạp lại 17 NCC chuẩn</span>
-                  </button>
+                <button
+                  type="button"
+                  onClick={handleResetDefaultProviders}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition border border-slate-300/60"
+                  title="Nạp lại danh mục 17 Nhà cung cấp chuẩn ban đầu"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
+                  <span>Nạp lại 17 NCC chuẩn</span>
+                </button>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenProviderModal()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1a73e8] hover:bg-blue-700 text-white text-xs font-bold shadow-sm cursor-pointer transition"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Thêm Nhà Cung Cấp Mới</span>
-                  </button>
-                </>
+              {(isAdmin || isMedicalStaff) && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenProviderModal()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1a73e8] hover:bg-blue-700 text-white text-xs font-bold shadow-sm cursor-pointer transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Thêm Nhà Cung Cấp Mới</span>
+                </button>
               )}
             </div>
           </div>
@@ -5433,7 +5458,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                   <th className="py-3 px-3 font-bold border-r border-blue-800/60 min-w-[140px]">Số điện thoại</th>
                   <th className="py-3 px-3 font-bold border-r border-blue-800/60 min-w-[190px]">Email</th>
                   <th className="py-3 px-3 font-bold border-r border-blue-800/60 min-w-[180px]">GHI CHÚ</th>
-                  {isAdmin && <th className="py-3 px-3 font-bold text-center min-w-[85px]">Thao tác</th>}
+                  {(isAdmin || isMedicalStaff) && <th className="py-3 px-3 font-bold text-center min-w-[85px]">Thao tác</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
@@ -5445,7 +5470,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                   if (filtered.length === 0) {
                     return (
                       <tr>
-                        <td colSpan={isAdmin ? 12 : 11} className="py-8 text-center text-slate-400">
+                        <td colSpan={(isAdmin || isMedicalStaff) ? 12 : 11} className="py-8 text-center text-slate-400">
                           {providerSearchTerm ? 'Không tìm thấy nhà cung cấp phù hợp với từ khóa.' : 'Chưa có nhà cung cấp nào được thêm.'}
                         </td>
                       </tr>
@@ -5527,7 +5552,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      {isAdmin && (
+                      {(isAdmin || isMedicalStaff) && (
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <div className="inline-flex items-center justify-center gap-1">
                             <button
@@ -5538,14 +5563,16 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             >
                               <Edit3 className="w-4 h-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProvider(prov.id)}
-                              className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 transition cursor-pointer"
-                              title="Xóa nhà cung cấp"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProvider(prov.id)}
+                                className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 transition cursor-pointer"
+                                title="Xóa nhà cung cấp"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}
