@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   ResponsiveContainer,
   BarChart,
@@ -770,21 +771,19 @@ export const RecruitmentHealthDashboard: React.FC<RecruitmentHealthDashboardProp
 
         <div>
           <label className="block text-[10px] font-semibold text-slate-500 mb-1">Từ ngày</label>
-          <input
-            type="date"
+          <DateInputDDMMYYYY
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
+            onChange={setStartDate}
+            className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
           />
         </div>
 
         <div>
           <label className="block text-[10px] font-semibold text-slate-500 mb-1">Đến ngày</label>
-          <input
-            type="date"
+          <DateInputDDMMYYYY
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
+            onChange={setEndDate}
+            className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
           />
         </div>
 

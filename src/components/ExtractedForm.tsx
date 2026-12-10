@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useImperativeHandle } from 'react';
 import { DocumentExtractionResult, TieuChuanLuongItem, ThanhVienGiaDinh, ThanhVienHoGiaDinh, NhanSuRecord, BatchEmployeeDraft, KhoiNode, EmployeeIntakeInfo, IntakeFormDraft, RecruitmentPolicyItem } from '../types';
 import { EmployeeSalaryGrid } from './EmployeeSalaryGrid';
 import { Step2RecruitmentPolicySection } from './Step2RecruitmentPolicySection';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import { DEFAULT_RECRUITMENT_POLICIES } from './RecruitmentBenefitsManager';
 import { safeFetchJson } from '../utils/apiHelper';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
@@ -1263,11 +1264,11 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                             <label className="block text-slate-700 font-semibold mb-1">
                               Ngày vào làm <span className="text-rose-500">*</span>
                             </label>
-                            <input
-                              type="date"
+                            <DateInputDDMMYYYY
                               value={emp.ngayVaoLam || ''}
-                              onChange={(e) => handleReviewChange(emp.id, { ngayVaoLam: e.target.value })}
-                              className="w-full text-xs px-2.5 py-2 border border-slate-300 rounded-lg bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                              outputFormat="dmy"
+                              onChange={(val) => handleReviewChange(emp.id, { ngayVaoLam: val })}
+                              className="text-xs px-2.5 py-2 border border-slate-300 rounded-lg bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none font-mono"
                             />
                           </div>
 

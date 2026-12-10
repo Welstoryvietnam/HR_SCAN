@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Building2, CalendarDays, Files, LayoutDashboard, ScanLine, Users } from 'lucide-react';
 import type { NhanSuRecord } from '../types';
 import { currentMonthRange, dashboardReport } from '../utils/dashboardStats';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 
 export function Dashboard({records}: {records: NhanSuRecord[]}) {
   const [range,setRange] = useState(() => currentMonthRange());
@@ -23,10 +24,10 @@ export function Dashboard({records}: {records: NhanSuRecord[]}) {
       <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
         <span className="w-full text-sm font-semibold text-slate-700 sm:w-auto sm:self-center">Kỳ thống kê</span>
         <label className="min-w-0 flex-1 space-y-1 text-xs font-medium text-slate-600 sm:max-w-52">Từ ngày
-          <input type="date" value={range.from} onInput={event => changeDate('from',event.currentTarget.value)} onChange={event => changeDate('from',event.currentTarget.value)} aria-invalid={Boolean(report.error)} aria-describedby={report.error ? 'dashboard-date-error' : undefined} className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />
+          <DateInputDDMMYYYY value={range.from} onChange={(val) => changeDate('from', val)} className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-mono" />
         </label>
         <label className="min-w-0 flex-1 space-y-1 text-xs font-medium text-slate-600 sm:max-w-52">Đến ngày
-          <input type="date" value={range.to} onInput={event => changeDate('to',event.currentTarget.value)} onChange={event => changeDate('to',event.currentTarget.value)} aria-invalid={Boolean(report.error)} aria-describedby={report.error ? 'dashboard-date-error' : undefined} className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />
+          <DateInputDDMMYYYY value={range.to} onChange={(val) => changeDate('to', val)} className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-mono" />
         </label>
         <button type="button" onClick={() => setRange(currentMonthRange())} className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700">Tháng hiện tại</button>
         <button type="button" onClick={() => setRange({from:'',to:''})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600">Toàn bộ thời gian</button>

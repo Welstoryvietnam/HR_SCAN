@@ -16,6 +16,8 @@ import {
 import type { KhoiNode, UserProfile } from '../types';
 import { DEFAULT_JOB_POSITIONS, findJobByPosition } from '../data/jobPositionHierarchy';
 import { safeFetchJson } from '../utils/apiHelper';
+import { formatDateDDMMYYYY } from '../utils/dateFormat';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   ResponsiveContainer,
   BarChart,
@@ -250,7 +252,7 @@ const ReviewCardItem = React.memo<ReviewCardItemProps>(({
         <div className="space-y-1 border-t md:border-t-0 md:border-l border-slate-200 md:pl-3">
           <div className="text-slate-600">
             <span className="font-medium">Ngày vào &bull; nghỉ:</span>{' '}
-            <span className="font-mono">{rec.hireDate || '...'} &rarr; {rec.exitDate || '...'}</span>
+            <span className="font-mono">{formatDateDDMMYYYY(rec.hireDate) || '...'} &rarr; {formatDateDDMMYYYY(rec.exitDate) || '...'}</span>
           </div>
           <div className="text-slate-700 font-semibold">
             Thâm niên: <span className="text-blue-700 font-bold">{rec.tenureDisplay}</span> ({rec.tenureBucket})
@@ -258,7 +260,7 @@ const ReviewCardItem = React.memo<ReviewCardItemProps>(({
           {(rec.interviewer || rec.interviewDate) && (
             <div className="text-slate-500 text-[11px] pt-0.5">
               <span className="font-medium">Phụ trách:</span> {rec.interviewer || '(Chưa ghi)'}
-              {rec.interviewDate && <span className="font-mono"> &bull; PV: {rec.interviewDate}</span>}
+              {rec.interviewDate && <span className="font-mono"> &bull; PV: {formatDateDDMMYYYY(rec.interviewDate)}</span>}
             </div>
           )}
         </div>
@@ -2063,22 +2065,20 @@ export const ExitInterviewManager: React.FC<ExitInterviewManagerProps> = ({
               {/* Date from */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Từ ngày nghỉ:</label>
-                <input
-                  type="date"
+                <DateInputDDMMYYYY
                   value={filters.fromDate || ''}
-                  onChange={(e) => setFilters((p) => ({ ...p, fromDate: e.target.value }))}
-                  className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  onChange={(val) => setFilters((p) => ({ ...p, fromDate: val }))}
+                  className="px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-mono"
                 />
               </div>
 
               {/* Date to */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Đến ngày nghỉ:</label>
-                <input
-                  type="date"
+                <DateInputDDMMYYYY
                   value={filters.toDate || ''}
-                  onChange={(e) => setFilters((p) => ({ ...p, toDate: e.target.value }))}
-                  className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  onChange={(val) => setFilters((p) => ({ ...p, toDate: val }))}
+                  className="px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-mono"
                 />
               </div>
 

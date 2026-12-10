@@ -122,9 +122,13 @@ const kskCandidateToForm = (reg: RecruitmentHealthRegItem): Step1EmployeeForm =>
       reg.ngayHetHanCCCD === 'Không thời hạn'
         ? 'Không thời hạn'
         : formatDateDDMMYYYY(reg.ngayHetHanCCCD);
+    locked.push('ngayHetHanCCCD');
   }
   if (reg.nguyenQuan) {
-    form.nguyenQuan = reg.nguyenQuan.trim();
+    const cleanOrigin = reg.nguyenQuan.trim();
+    form.nguyenQuan = cleanOrigin;
+    form.queQuan = cleanOrigin;
+    locked.push('nguyenQuan');
   }
   setIfVal('gioiTinh', reg.gioiTinh);
   setIfVal('soDienThoai', reg.soDienThoai);

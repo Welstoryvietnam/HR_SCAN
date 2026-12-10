@@ -31,6 +31,8 @@ import { extractOCRGroup } from '../utils/ocrClient';
 import { DEFAULT_JOB_POSITIONS } from '../data/jobPositionHierarchy';
 import { DEFAULT_ORGANIZATION_HIERARCHY as DEFAULT_ORGANIZATION_HIERARCHY_FALLBACK } from '../data/organizationHierarchy';
 import { RecruitmentHealthDashboard } from './RecruitmentHealthDashboard';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
+import { formatDateDDMMYYYY } from '../utils/dateFormat';
 import {
   exportRecruitmentHealthExcel,
   exportRecruitmentSummaryMultiSheet,
@@ -1059,6 +1061,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   const [regCCCD, setRegCCCD] = useState('');
   const [regNgaySinh, setRegNgaySinh] = useState('2000-01-01');
   const [regNgayCap, setRegNgayCap] = useState('');
+  const [regNgayHetHanCCCD, setRegNgayHetHanCCCD] = useState('');
   const [regNguyenQuan, setRegNguyenQuan] = useState('');
   const [regGioiTinh, setRegGioiTinh] = useState('Nam');
   const [regKhoi, setRegKhoi] = useState(DEFAULT_ORGANIZATION_HIERARCHY[0]?.name || '');
@@ -1458,6 +1461,13 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         if (d.soCCCD) setRegCCCD(d.soCCCD.replace(/\D/g, ''));
         if (d.ngaySinh) setRegNgaySinh(normalizeDateForInput(d.ngaySinh));
         if (d.ngayCap || d.ngayCapCCCD) setRegNgayCap(formatDateToDmy(d.ngayCap || d.ngayCapCCCD));
+        if (d.ngayHetHanCCCD) {
+          setRegNgayHetHanCCCD(
+            d.ngayHetHanCCCD === 'Không thời hạn'
+              ? 'Không thời hạn'
+              : formatDateToDmy(d.ngayHetHanCCCD)
+          );
+        }
         if (d.nguyenQuan || (d.nguonDiaChi !== 'VNeID' && d.queQuan)) {
           setRegNguyenQuan((d.nguyenQuan || d.queQuan || '').trim());
         }
@@ -1480,6 +1490,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       setRegCCCD(reg.soCCCD);
       setRegNgaySinh(reg.ngaySinh || '2000-01-01');
       setRegNgayCap(reg.ngayCap || '');
+      setRegNgayHetHanCCCD(reg.ngayHetHanCCCD || '');
       setRegNguyenQuan(reg.nguyenQuan || '');
       setRegGioiTinh(reg.gioiTinh || 'Nam');
       setRegKhoi(reg.khoi || DEFAULT_ORGANIZATION_HIERARCHY[0]?.name || '');
@@ -1498,6 +1509,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       setRegCCCD('');
       setRegNgaySinh('2000-01-01');
       setRegNgayCap('');
+      setRegNgayHetHanCCCD('');
       setRegNguyenQuan('');
       setRegGioiTinh('Nam');
       const defKhoi = DEFAULT_ORGANIZATION_HIERARCHY[0];
@@ -1535,7 +1547,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         soCCCD: cleanCccd,
         ngaySinh: regNgaySinh,
         ngayCap: regNgayCap.trim(),
-        ngayHetHanCCCD: editingReg?.ngayHetHanCCCD || '',
+        ngayHetHanCCCD: regNgayHetHanCCCD.trim(),
         nguyenQuan: regNguyenQuan.trim(),
         gioiTinh: regGioiTinh,
         khoi: regKhoi,
@@ -1631,6 +1643,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       hoVaTen: '',
       soCCCD: '',
       ngaySinh: '2000-01-01',
+      ngayCap: '',
+      ngayHetHanCCCD: '',
+      nguyenQuan: '',
       gioiTinh: 'Nam',
       khoi: firstPhongInfo.khoi,
       ban: firstPhongInfo.ban,
@@ -3374,7 +3389,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                                 }
                               />
                             </td>
-                            <td className="px-3 py-2 font-mono text-amber-300">{item.ngayHenKham || '-'}</td>
+                            <td className="px-3 py-2 font-mono text-amber-300">{formatDateDDMMYYYY(item.ngayHenKham) || '-'}</td>
                             <td className="px-3 py-2 font-semibold text-sky-300">{item.phong || '-'}</td>
                             <td className="px-3 py-2 font-semibold text-slate-100">{item.hoVaTen || '-'}</td>
                             <td className="px-3 py-2 font-mono text-emerald-300">{item.soCCCD || '-'}</td>
@@ -3660,6 +3675,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                     <th className="p-2.5 min-w-[160px]">Họ và tên</th>
                     <th className="p-2.5 min-w-[140px]">Căn cước công dân</th>
                     <th className="p-2.5 min-w-[125px]">Ngày cấp CCCD</th>
+                    <th className="p-2.5 min-w-[135px]">Ngày hết hạn CCCD</th>
+                    <th className="p-2.5 min-w-[190px]">Quê quán (theo CCCD)</th>
                     <th className="p-2.5 min-w-[130px]">Công việc</th>
                     <th className="p-2.5 min-w-[130px]">Chức vụ</th>
                     <th className="p-2.5 text-center min-w-[130px]">Ngày dự kiến khám</th>
@@ -3672,7 +3689,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 <tbody className="divide-y divide-slate-200">
                   {draftRecruitmentRegs.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="p-8 text-center text-slate-500">
+                      <td colSpan={14} className="p-8 text-center text-slate-500">
                         Chưa có ứng viên nào trong danh sách chờ gửi. Nhấn &quot;Quét AI &amp; Đưa vào bảng&quot; hoặc &quot;Thêm dòng nhập tay&quot; để nhập thông tin đăng ký.
                       </td>
                     </tr>
@@ -3742,6 +3759,24 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             />
                           </td>
                           <td className="p-2">
+                            <input
+                              type="text"
+                              value={reg.ngayHetHanCCCD || ''}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayHetHanCCCD: e.target.value })}
+                              placeholder="dd/mm/yyyy / Không thời hạn"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-xs text-slate-700 outline-none"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="text"
+                              value={reg.nguyenQuan || ''}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { nguyenQuan: e.target.value })}
+                              placeholder="Quê quán mặt trước CCCD..."
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white text-xs text-slate-700 outline-none"
+                            />
+                          </td>
+                          <td className="p-2">
                             <select
                               value={reg.congViec}
                               onChange={(e) => {
@@ -3778,20 +3813,18 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               ))}
                             </select>
                           </td>
-                          <td className="p-2">
-                            <input
-                              type="date"
+                          <td className="p-2 min-w-[135px]">
+                            <DateInputDDMMYYYY
                               value={reg.ngayHenKham || ''}
-                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayHenKham: e.target.value })}
-                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-slate-800 outline-none"
+                              onChange={(val) => handleInlineUpdateReg(reg.id, { ngayHenKham: val })}
+                              className="px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-slate-800 outline-none"
                             />
                           </td>
-                          <td className="p-2">
-                            <input
-                              type="date"
+                          <td className="p-2 min-w-[135px]">
+                            <DateInputDDMMYYYY
                               value={reg.ngayDangKyKham || ''}
-                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayDangKyKham: e.target.value })}
-                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-slate-700 outline-none"
+                              onChange={(val) => handleInlineUpdateReg(reg.id, { ngayDangKyKham: val })}
+                              className="px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-slate-700 outline-none"
                             />
                           </td>
                           <td className="p-2">
@@ -4470,21 +4503,19 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
             <div>
               <div className="text-[10px] font-semibold text-slate-500 mb-0.5">Từ ngày:</div>
-              <input
-                type="date"
+              <DateInputDDMMYYYY
                 value={trackingStartDate}
-                onChange={(e) => setTrackingStartDate(e.target.value)}
-                className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
+                onChange={setTrackingStartDate}
+                className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
               />
             </div>
 
             <div>
               <div className="text-[10px] font-semibold text-slate-500 mb-0.5">Đến ngày:</div>
-              <input
-                type="date"
+              <DateInputDDMMYYYY
                 value={trackingEndDate}
-                onChange={(e) => setTrackingEndDate(e.target.value)}
-                className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
+                onChange={setTrackingEndDate}
+                className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none font-mono"
               />
             </div>
 
@@ -4835,19 +4866,18 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             ))}
                           </select>
                         </td>
-                        <td className="p-3 text-center font-mono font-bold text-slate-700">{reg.ngayHenKham}</td>
-                        <td className="p-2.5 text-center bg-blue-50/20">
-                          <input
-                            type="date"
+                        <td className="p-3 text-center font-mono font-bold text-slate-700">{formatDateDDMMYYYY(reg.ngayHenKham) || '---'}</td>
+                        <td className="p-2.5 text-center bg-blue-50/20 min-w-[140px]">
+                          <DateInputDDMMYYYY
                             value={reg.ngayKhamSucKhoe || reg.ngayHenKham || ''}
                             disabled={isRowLockedForUser}
                             title={
                               isRowLockedForUser
                                 ? 'Đã xác nhận & đẩy sang Bước 3 — không thể đổi ngày khám (chỉ Admin sửa được)'
-                                : 'Chọn ngày khám sức khỏe thực tế'
+                                : 'Chọn ngày khám sức khỏe thực tế (dd/mm/yyyy)'
                             }
-                            onChange={(e) =>
-                              handleUpdateTrackingItem(reg.id, { ngayKhamSucKhoe: e.target.value })
+                            onChange={(val) =>
+                              handleUpdateTrackingItem(reg.id, { ngayKhamSucKhoe: val })
                             }
                             className={`px-2.5 py-1.5 border rounded-lg text-xs font-mono font-semibold outline-none ${
                               isRowLockedForUser
@@ -5225,7 +5255,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                   filteredStep3Regs.map((reg, idx) => {
                     const currentStatus = reg.trangThai || 'Đã khám';
                     const isKhongDat = currentStatus.toLowerCase().includes('không đạt');
-                    const examDate = reg.ngayKhamSucKhoe || reg.ngayHenKham || '---';
+                    const examDate = formatDateDDMMYYYY(reg.ngayKhamSucKhoe || reg.ngayHenKham) || '---';
                     const decision = reg.luaChonSauKham || '';
                     const isHrSaved = isAlreadySavedInHrRecords(reg);
 
@@ -7451,20 +7481,18 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Thời hạn HĐ (Ngày bắt đầu)</label>
-                  <input
-                    type="date"
+                  <DateInputDDMMYYYY
                     value={provNgayBatDauHD}
-                    onChange={(e) => setProvNgayBatDauHD(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono"
+                    onChange={setProvNgayBatDauHD}
+                    className="px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono"
                   />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Thời hạn HĐ (Ngày kết thúc)</label>
-                  <input
-                    type="date"
+                  <DateInputDDMMYYYY
                     value={provNgayKetThucHD}
-                    onChange={(e) => setProvNgayKetThucHD(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono"
+                    onChange={setProvNgayKetThucHD}
+                    className="px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono"
                   />
                 </div>
               </div>
@@ -7576,11 +7604,19 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Ngày sinh</label>
-                  <input type="date" value={regNgaySinh} onChange={(e) => setRegNgaySinh(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
+                  <DateInputDDMMYYYY value={regNgaySinh} onChange={setRegNgaySinh} outputFormat="dmy" className="px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Ngày cấp CCCD (dd/mm/yyyy)</label>
                   <input type="text" value={regNgayCap} onChange={(e) => setRegNgayCap(e.target.value)} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Ngày hết hạn CCCD</label>
+                  <input type="text" value={regNgayHetHanCCCD} onChange={(e) => setRegNgayHetHanCCCD(e.target.value)} placeholder="dd/mm/yyyy hoặc Không thời hạn" className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Quê quán (theo mặt trước CCCD)</label>
+                  <input type="text" value={regNguyenQuan} onChange={(e) => setRegNguyenQuan(e.target.value)} placeholder="Xã/Phường, Huyện/Quận, Tỉnh/TP..." className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none" />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Giới tính</label>
@@ -7664,7 +7700,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Ngày khám (Dự kiến)</label>
-                  <input type="date" value={regNgayHenKham} onChange={(e) => setRegNgayHenKham(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
+                  <DateInputDDMMYYYY value={regNgayHenKham} onChange={setRegNgayHenKham} className="px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono" />
                 </div>
               </div>
 

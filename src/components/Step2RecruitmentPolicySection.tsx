@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   Award,
   CheckCircle2,
@@ -561,14 +562,12 @@ export const Step2RecruitmentPolicySection: React.FC<Step2RecruitmentPolicySecti
                   <label className="block font-semibold text-slate-700 mb-1">
                     Ngày giới thiệu <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <DateInputDDMMYYYY
                     value={referralDraft.ngayGioiThieu}
-                    onChange={(e) =>
-                      setReferralDraft({ ...referralDraft, ngayGioiThieu: e.target.value })
+                    onChange={(val) =>
+                      setReferralDraft({ ...referralDraft, ngayGioiThieu: val })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 font-medium"
+                    className="px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 font-medium font-mono"
                   />
                 </div>
               </div>
@@ -669,14 +668,12 @@ export const Step2RecruitmentPolicySection: React.FC<Step2RecruitmentPolicySecti
                   <label className="block font-semibold text-slate-700 mb-1">
                     Ngày nghỉ việc <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <DateInputDDMMYYYY
                     value={rehireDraft.ngayNghiViec}
-                    onChange={(e) =>
-                      setRehireDraft({ ...rehireDraft, ngayNghiViec: e.target.value })
+                    onChange={(val) =>
+                      setRehireDraft({ ...rehireDraft, ngayNghiViec: val })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 font-medium"
+                    className="px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 font-medium font-mono"
                   />
                 </div>
                 <div className="sm:col-span-2">

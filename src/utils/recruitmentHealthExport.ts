@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { RecruitmentHealthRegItem } from '../components/HealthCheckStandardsManager';
 import { getStep3ChoiceShortLabel, isStep3Pushed } from './healthCheckStepLock';
+import { formatDateDDMMYYYY } from './dateFormat';
 
 export type RecruitmentExportKind =
   | 'tong_danh_sach_theo_doi'
@@ -149,7 +150,7 @@ function appendSheetToWorkbook(
       idx + 1,
       reg.hoVaTen || '',
       reg.soCCCD || '',
-      reg.ngaySinh || '',
+      formatDateDDMMYYYY(reg.ngaySinh),
       reg.gioiTinh || '',
       reg.soDienThoai || '',
       reg.phong || '',
@@ -158,9 +159,9 @@ function appendSheetToWorkbook(
       reg.congViec || reg.viTriViecLam || '',
       reg.chucVu || '',
       reg.nhaCungCap || '',
-      reg.ngayDangKyKham || '',
-      reg.ngayHenKham || '',
-      reg.ngayKhamSucKhoe || '',
+      formatDateDDMMYYYY(reg.ngayDangKyKham),
+      formatDateDDMMYYYY(reg.ngayHenKham),
+      formatDateDDMMYYYY(reg.ngayKhamSucKhoe),
       reg.trangThai || 'Chờ khám',
       pushed ? 'Đã đẩy Bước 3' : 'Chưa đẩy Bước 3',
       pushed ? step3ChoiceLabel : '---',

@@ -14,6 +14,7 @@ import {
   normalizeCCCD,
 } from '../utils/duplicateCheck';
 import { formatDateDDMMYYYY } from '../utils/dateFormat';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   AlertTriangle,
   Building2,
@@ -552,10 +553,10 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
 
             <div>
               {renderFieldLabel('Ngày sinh', 'ngaySinh', true, ['ngày sinh'], activeForm.ngaySinh)}
-              <input
-                type="date"
-                value={normalizeDateForInput(activeForm.ngaySinh)}
-                onChange={(e) => onUpdateForm({ ngaySinh: formatDateDDMMYYYY(e.target.value) })}
+              <DateInputDDMMYYYY
+                value={activeForm.ngaySinh}
+                outputFormat="dmy"
+                onChange={(val) => onUpdateForm({ ngaySinh: val })}
                 className={inputClass(isFieldFlagged(['ngày sinh'], activeForm.ngaySinh), 'font-mono tabular-nums')}
               />
             </div>
@@ -589,10 +590,10 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
 
             <div>
               {renderFieldLabel('Ngày cấp CCCD', 'ngayCap', true, ['ngày cấp'], activeForm.ngayCap)}
-              <input
-                type="date"
-                value={normalizeDateForInput(activeForm.ngayCap)}
-                onChange={(e) => onUpdateForm({ ngayCap: formatDateDDMMYYYY(e.target.value) })}
+              <DateInputDDMMYYYY
+                value={activeForm.ngayCap}
+                outputFormat="dmy"
+                onChange={(val) => onUpdateForm({ ngayCap: val })}
                 className={inputClass(isFieldFlagged(['ngày cấp'], activeForm.ngayCap), 'font-mono tabular-nums')}
               />
             </div>
@@ -603,7 +604,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
                 type="text"
                 value={activeForm.ngayHetHanCCCD}
                 onChange={(e) => onUpdateForm({ ngayHetHanCCCD: e.target.value })}
-                placeholder="YYYY-MM-DD hoặc Không thời hạn"
+                placeholder="dd/mm/yyyy hoặc Không thời hạn"
                 className={inputClass(isFieldFlagged(['hết hạn'], activeForm.ngayHetHanCCCD), 'font-mono tabular-nums')}
               />
             </div>
@@ -668,9 +669,20 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div>
-              {renderFieldLabel('Quê quán', 'queQuan', true, ['quê quán'], activeForm.queQuan)}
+              {renderFieldLabel('Quê quán (theo CCCD Bước 1 KSK)', 'nguyenQuan', false, ['nguyên quán'], activeForm.nguyenQuan)}
+              <textarea
+                rows={2}
+                value={activeForm.nguyenQuan}
+                onChange={(e) => onUpdateForm({ nguyenQuan: e.target.value })}
+                placeholder="Quê quán mặt trước CCCD từ Bước 1 KSK..."
+                className={inputClass(false)}
+              />
+            </div>
+
+            <div>
+              {renderFieldLabel('Quê quán (hiện tại / VNeID)', 'queQuan', true, ['quê quán'], activeForm.queQuan)}
               <textarea
                 rows={2}
                 value={activeForm.queQuan}

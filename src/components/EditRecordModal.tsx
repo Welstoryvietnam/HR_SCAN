@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { NhanSuRecord, TieuChuanLuongItem, KhoiNode } from '../types';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
 import { HouseholdMembersEditor } from './HouseholdMembersEditor';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   X,
   Save,
@@ -228,12 +229,12 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-600 font-medium mb-1">Ngày sinh (DD/MM/YYYY)</label>
-                <input
-                  type="text"
+                <label className="block text-slate-600 font-medium mb-1">Ngày sinh (dd/mm/yyyy)</label>
+                <DateInputDDMMYYYY
                   value={formData.ngaySinh || ''}
-                  onChange={(e) => handleChange('ngaySinh', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                  outputFormat="dmy"
+                  onChange={(val) => handleChange('ngaySinh', val)}
+                  className="px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 font-mono"
                 />
               </div>
 
@@ -252,11 +253,11 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
               <div>
                 <label className="block text-slate-600 font-medium mb-1">Ngày cấp CCCD</label>
-                <input
-                  type="text"
+                <DateInputDDMMYYYY
                   value={formData.ngayCap || ''}
-                  onChange={(e) => handleChange('ngayCap', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                  outputFormat="dmy"
+                  onChange={(val) => handleChange('ngayCap', val)}
+                  className="px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 font-mono"
                 />
               </div>
 
@@ -454,12 +455,11 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
               <div>
                 <label className="block text-slate-600 font-medium mb-1">Ngày vào làm</label>
-                <input
-                  type="text"
+                <DateInputDDMMYYYY
                   value={formData.ngayVaoLam || ''}
-                  onChange={(e) => handleChange('ngayVaoLam', e.target.value)}
-                  placeholder="DD/MM/YYYY"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600"
+                  outputFormat="dmy"
+                  onChange={(val) => handleChange('ngayVaoLam', val)}
+                  className="px-3 py-2 border border-slate-300 rounded-lg focus:outline-blue-600 font-mono"
                 />
               </div>
 

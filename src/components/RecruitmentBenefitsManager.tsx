@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
+import { formatDateDDMMYYYY } from '../utils/dateFormat';
 import {
   Award,
   RotateCcw,
@@ -2211,10 +2213,10 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100 font-mono text-[11px]">
                         {r.ngayGioiThieu && (
-                          <div className="text-amber-800">GT: {r.ngayGioiThieu}</div>
+                          <div className="text-amber-800">GT: {formatDateDDMMYYYY(r.ngayGioiThieu)}</div>
                         )}
-                        <div className="text-slate-800">Vào: {r.ngayVaoLam || '—'}</div>
-                        <div className="text-emerald-700">ĐK: {r.ngayDuDieuKien || '—'}</div>
+                        <div className="text-slate-800">Vào: {formatDateDDMMYYYY(r.ngayVaoLam) || '—'}</div>
+                        <div className="text-emerald-700">ĐK: {formatDateDDMMYYYY(r.ngayDuDieuKien) || '—'}</div>
                       </td>
                       <td className="py-2.5 px-2.5 text-right border-r border-slate-100 font-mono font-bold text-slate-900">
                         {formatVnd(r.mucThuong)}
@@ -3033,33 +3035,31 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       <label className="block font-semibold text-slate-700 mb-1">
                         Ngày vào làm
                       </label>
-                      <input
-                        type="date"
+                      <DateInputDDMMYYYY
                         value={referralForm.ngayVaoLam}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setReferralForm({
                             ...referralForm,
-                            ngayVaoLam: e.target.value,
-                            ngayDuDieuKien: addDaysIso(e.target.value, 30),
+                            ngayVaoLam: val,
+                            ngayDuDieuKien: addDaysIso(val, 30),
                           })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
                         Ngày đủ ĐK (+30 ngày)
                       </label>
-                      <input
-                        type="date"
+                      <DateInputDDMMYYYY
                         value={referralForm.ngayDuDieuKien}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setReferralForm({
                             ...referralForm,
-                            ngayDuDieuKien: e.target.value,
+                            ngayDuDieuKien: val,
                           })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>
@@ -3208,13 +3208,12 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       <label className="block font-semibold text-slate-700 mb-1">
                         Ngày nghỉ việc cũ
                       </label>
-                      <input
-                        type="date"
+                      <DateInputDDMMYYYY
                         value={rehireForm.ngayNghiViecCu}
-                        onChange={(e) =>
-                          setRehireForm({ ...rehireForm, ngayNghiViecCu: e.target.value })
+                        onChange={(val) =>
+                          setRehireForm({ ...rehireForm, ngayNghiViecCu: val })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>
@@ -3329,13 +3328,12 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       <label className="block font-semibold text-slate-700 mb-1">
                         Ngày quay lại làm việc
                       </label>
-                      <input
-                        type="date"
+                      <DateInputDDMMYYYY
                         value={rehireForm.ngayQuayLai}
-                        onChange={(e) =>
-                          setRehireForm({ ...rehireForm, ngayQuayLai: e.target.value })
+                        onChange={(val) =>
+                          setRehireForm({ ...rehireForm, ngayQuayLai: val })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>
@@ -3625,33 +3623,31 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">Từ ngày</label>
-                      <input
-                        type="date"
+                      <DateInputDDMMYYYY
                         value={housingForm.tuNgay}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setHousingForm({
                             ...housingForm,
-                            tuNgay: e.target.value,
+                            tuNgay: val,
                             denNgay: addDaysIso(
-                              e.target.value,
+                              val,
                               (Number(housingForm.soThangHoTro) || 3) * 30
                             ),
                           })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
                         Đến ngày
                       </label>
-                      <input
-                        type="date"
+                      <DateInputDDMMYYYY
                         value={housingForm.denNgay}
-                        onChange={(e) =>
-                          setHousingForm({ ...housingForm, denNgay: e.target.value })
+                        onChange={(val) =>
+                          setHousingForm({ ...housingForm, denNgay: val })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>

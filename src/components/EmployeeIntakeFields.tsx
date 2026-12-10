@@ -1,5 +1,6 @@
 import React from 'react';
 import { BatchEmployeeDraft, EmployeeIntakeInfo } from '../types';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 
 interface Props {
   employees: BatchEmployeeDraft[];
@@ -18,7 +19,7 @@ export function EmployeeIntakeFields({ employees, onChange }: Props) {
         <thead className="bg-slate-50 text-slate-600"><tr>{['Nhân viên','Ngày vào làm việc','Địa chỉ tạm trú hiện tại','Email cá nhân','Tình trạng hồ sơ'].map(label => <th key={label} scope="col" className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">{employees.map((employee,index) => <tr key={employee.id} className="align-top">
           <th scope="row" className="min-w-44 px-3 py-3 font-semibold text-slate-800"><span className="mr-2 text-slate-400">{index + 1}.</span>{employee.hoVaTen || 'Chưa có họ tên'}</th>
-          <td className="min-w-44 px-3 py-3"><input type="date" aria-label={`Ngày vào làm việc nhân viên ${index + 1}`} value={employee.ngayVaoLam || ''} onChange={event => onChange(employee.id,{ngayVaoLam:event.currentTarget.value})} onInput={event => onChange(employee.id,{ngayVaoLam:event.currentTarget.value})} onBlur={event => onChange(employee.id,{ngayVaoLam:event.currentTarget.value})} className={inputClass} /></td>
+          <td className="min-w-44 px-3 py-3"><DateInputDDMMYYYY ariaLabel={`Ngày vào làm việc nhân viên ${index + 1}`} value={employee.ngayVaoLam || ''} outputFormat="dmy" onChange={(val) => onChange(employee.id, { ngayVaoLam: val })} className={inputClass} /></td>
           <td className="min-w-64 px-3 py-3"><textarea aria-label={`Địa chỉ tạm trú hiện tại nhân viên ${index + 1}`} placeholder="Nhập địa chỉ đang tạm trú" rows={2} value={employee.diaChiTamTru || ''} onChange={event => onChange(employee.id,{diaChiTamTru:event.target.value})} className={`${inputClass} resize-y`} /></td>
           <td className="min-w-56 px-3 py-3"><input type="email" autoComplete="off" aria-label={`Email cá nhân nhân viên ${index + 1}`} placeholder="ten@example.com" value={employee.emailCaNhan || ''} onChange={event => onChange(employee.id,{emailCaNhan:event.target.value})} className={inputClass} /></td>
           <td className="min-w-52 px-3 py-3"><input type="text" aria-label={`Tình trạng hồ sơ nhân viên ${index + 1}`} placeholder="Nhập tình trạng hồ sơ" value={employee.tinhTrangHoSo || ''} onChange={event => onChange(employee.id,{tinhTrangHoSo:event.target.value})} className={inputClass} /></td>

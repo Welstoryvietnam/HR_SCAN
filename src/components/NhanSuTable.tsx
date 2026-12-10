@@ -3,6 +3,7 @@ import { NhanSuRecord, UserProfile, TieuChuanLuongItem, KhoiNode } from '../type
 import { exportBienDongNhanSuExcel } from '../utils/excelExport';
 import { exportHouseholdAppendix } from '../utils/householdExport';
 import { formatDateDDMMYYYY } from '../utils/dateFormat';
+import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import { safeFetchJson } from '../utils/apiHelper';
 import { EditRecordModal } from './EditRecordModal';
 import {
@@ -1175,7 +1176,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                         <>
                           <td className="p-3 text-slate-700 font-mono text-[11px] bg-teal-50/20">
                             <div className="flex items-center justify-between gap-1">
-                              <span>{ngayKham}</span>
+                              <span>{ngayKham === 'Chưa hẹn' ? 'Chưa hẹn' : formatDateDDMMYYYY(ngayKham)}</span>
                               {!rowMedicalEditable && (
                                 <span title="Không có quyền chỉnh sửa ngày khám" className="shrink-0">
                                   <Lock className="w-3 h-3 text-slate-400" />
@@ -1327,15 +1328,14 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                 <label className="block font-semibold text-slate-700 mb-1">
                   Ngày khám (ngayKham)
                 </label>
-                <input
-                  type="date"
+                <DateInputDDMMYYYY
                   value={medicalEditTarget.ngayKham}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setMedicalEditTarget((prev) =>
-                      prev ? { ...prev, ngayKham: e.target.value } : null
+                      prev ? { ...prev, ngayKham: val } : null
                     )
                   }
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono"
                 />
               </div>
 
@@ -1444,7 +1444,7 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                     <span className="text-slate-500">Số điện thoại:</span> {selectedRecord.soDienThoai || 'N/A'}
                   </div>
                   <div>
-                    <span className="text-slate-500">Ngày & Nơi cấp:</span> {selectedRecord.ngayCap} ({selectedRecord.noiCap})
+                    <span className="text-slate-500">Ngày & Nơi cấp:</span> {formatDateDDMMYYYY(selectedRecord.ngayCap)} ({selectedRecord.noiCap})
                   </div>
                   <div>
                     <span className="text-slate-500">Email người nộp:</span>{' '}
@@ -1504,9 +1504,9 @@ export const NhanSuTable: React.FC<NhanSuTableProps> = ({
                 <h4 className="mb-3 font-bold text-slate-800">Thông tin tiếp nhận bổ sung</h4>
                 <dl className="grid gap-3 sm:grid-cols-2">
                   {[
-                    ['Ngày vào làm việc', selectedRecord.ngayVaoLam?.split('-').reverse().join('/')],
+                    ['Ngày vào làm việc', formatDateDDMMYYYY(selectedRecord.ngayVaoLam)],
                     ['Tình trạng hôn nhân', selectedRecord.tinhTrangHonNhan],
-                    ['Ngày hết hạn CCCD', selectedRecord.ngayHetHanCCCD],
+                    ['Ngày hết hạn CCCD', formatDateDDMMYYYY(selectedRecord.ngayHetHanCCCD)],
                     ['Thẩm quyền', selectedRecord.thamQuyen],
                     ['Phụ cấp năng lực', (selectedRecord.phuCapNangLuc || 0).toLocaleString('vi-VN') + ' đ'],
                     ['Địa chỉ tạm trú hiện tại', selectedRecord.diaChiTamTru],
