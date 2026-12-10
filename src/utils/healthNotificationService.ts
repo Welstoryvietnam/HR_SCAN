@@ -287,3 +287,43 @@ export async function fetchHealthRegistrationsFromCloud(): Promise<any[] | null>
   }
   return null;
 }
+
+export async function fetchStep1HealthDraftsFromCloud(): Promise<{
+  drafts: any[];
+  updatedAt?: string;
+} | null> {
+  const res = await safeFetchJson<{
+    success: boolean;
+    drafts?: any[];
+    updatedAt?: string;
+  }>('/api/health-check/step1-drafts', { method: 'GET' });
+  if (res.ok && res.data?.success && Array.isArray(res.data.drafts)) {
+    return {
+      drafts: res.data.drafts,
+      updatedAt: res.data.updatedAt,
+    };
+  }
+  return null;
+}
+
+export async function syncStep1HealthDraftsToCloud(
+  drafts: any[]
+): Promise<{ ok: boolean; updatedAt?: string }> {
+  if (!Array.isArray(drafts)) return { ok: false };
+  try {
+    const res = await safeFetchJson<{
+      success: boolean;
+      updatedAt?: string;
+    }>('/api/health-check/step1-drafts', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ drafts }),
+    });
+    if (res.ok && res.data?.success) {
+      return { ok: true, updatedAt: res.data.updatedAt };
+    }
+  } catch {
+    // ignore background sync error
+  }
+  return { ok: false };
+}

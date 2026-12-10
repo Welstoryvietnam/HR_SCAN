@@ -1,4 +1,6 @@
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {FirestoreRecordStore,StorageError,firestoreConfigured} from './recordStore.js';
 import type {HrmSubRole, SystemUserAccount, TrainingAccessRole} from '../src/types.js';
 import {Router} from 'express';
@@ -200,6 +202,52 @@ export class HealthNotificationStore {
   private memoryRegsUpdatedAt = '';
   private memoryZaloInbox: any[] = [];
   private memoryZaloInboxUpdatedAt = '';
+  private memoryStep1Drafts = new Map<string, { drafts: any[]; updatedAt: string }>();
+  private step1DraftsLoaded = false;
+  private readonly localStep1DraftsFile = path.resolve(process.cwd(), 'data', 'ksk-step1-drafts.json');
+
+  private normalizeStep1UserKey(userEmail: string): string {
+    return String(userEmail || '').trim().toLowerCase() || 'default';
+  }
+
+  private getStep1DraftDocId(userEmail: string): string {
+    const key = this.normalizeStep1UserKey(userEmail);
+    return `step1_draft_${Buffer.from(key, 'utf8').toString('base64url')}`;
+  }
+
+  private ensureLocalStep1DraftsLoaded() {
+    if (this.step1DraftsLoaded) return;
+    this.step1DraftsLoaded = true;
+    try {
+      if (!fs.existsSync(this.localStep1DraftsFile)) return;
+      const raw = JSON.parse(fs.readFileSync(this.localStep1DraftsFile, 'utf8'));
+      if (raw && typeof raw === 'object') {
+        for (const [key, val] of Object.entries(raw as Record<string, any>)) {
+          if (val && Array.isArray(val.drafts)) {
+            this.memoryStep1Drafts.set(key, {
+              drafts: val.drafts,
+              updatedAt: String(val.updatedAt || ''),
+            });
+          }
+        }
+      }
+    } catch {
+      // ignore local file read error
+    }
+  }
+
+  private persistLocalStep1Drafts() {
+    try {
+      fs.mkdirSync(path.dirname(this.localStep1DraftsFile), { recursive: true });
+      const obj: Record<string, { drafts: any[]; updatedAt: string }> = {};
+      for (const [key, val] of this.memoryStep1Drafts.entries()) {
+        obj[key] = val;
+      }
+      fs.writeFileSync(this.localStep1DraftsFile, JSON.stringify(obj), 'utf8');
+    } catch {
+      // ignore local file write error (e.g. serverless read-only fs)
+    }
+  }
 
   private normalizeNotification(item: any): AppNotificationRecord {
     const moduleId = String(item?.moduleId || 'ksk_dang_ky');
@@ -358,6 +406,96 @@ export class HealthNotificationStore {
       }
     }
     return { provider: 'firestore' as const, registrations: safeItems, updatedAt };
+  }
+
+  async loadStep1Drafts(userEmail: string): Promise<{
+    provider: 'firestore' | 'local';
+    drafts: any[];
+    updatedAt: string;
+  }> {
+    const userKey = this.normalizeStep1UserKey(userEmail);
+    this.ensureLocalStep1DraftsLoaded();
+    const localCached = this.memoryStep1Drafts.get(userKey) || { drafts: [], updatedAt: '' };
+
+    if (!firestoreConfigured()) {
+      return {
+        provider: 'local',
+        drafts: localCached.drafts,
+        updatedAt: localCached.updatedAt,
+      };
+    }
+
+    const docId = this.getStep1DraftDocId(userKey);
+    try {
+      const doc = await this.regStore.get(docId);
+      const drafts = Array.isArray(doc.record?.drafts) ? doc.record.drafts : [];
+      const updatedAt = String(doc.record?.updatedAt || doc.version || '');
+      this.memoryStep1Drafts.set(userKey, { drafts, updatedAt });
+      return { provider: 'firestore', drafts, updatedAt };
+    } catch (e) {
+      if (e instanceof StorageError && e.status === 404) {
+        return {
+          provider: 'firestore',
+          drafts: localCached.drafts,
+          updatedAt: localCached.updatedAt,
+        };
+      }
+      throw e;
+    }
+  }
+
+  async saveStep1Drafts(userEmail: string, drafts: any[]): Promise<{
+    provider: 'firestore' | 'local';
+    drafts: any[];
+    updatedAt: string;
+  }> {
+    const userKey = this.normalizeStep1UserKey(userEmail);
+    this.ensureLocalStep1DraftsLoaded();
+    const safeDrafts = Array.isArray(drafts) ? drafts.slice(0, 300) : [];
+    const updatedAt = new Date().toISOString();
+    this.memoryStep1Drafts.set(userKey, { drafts: safeDrafts, updatedAt });
+    this.persistLocalStep1Drafts();
+
+    if (!firestoreConfigured()) {
+      return { provider: 'local', drafts: safeDrafts, updatedAt };
+    }
+
+    const docId = this.getStep1DraftDocId(userKey);
+    const record = {
+      id: docId,
+      userEmail: userKey,
+      drafts: safeDrafts,
+      updatedAt,
+    };
+    try {
+      const existing = await this.regStore.get(docId);
+      await this.regStore.update(docId, record, existing.version);
+    } catch (e) {
+      if (e instanceof StorageError && e.status === 404) {
+        await this.regStore.create([record]);
+      } else {
+        throw e;
+      }
+    }
+    return { provider: 'firestore', drafts: safeDrafts, updatedAt };
+  }
+
+  async clearAllStep1Drafts(): Promise<void> {
+    this.ensureLocalStep1DraftsLoaded();
+    this.memoryStep1Drafts.clear();
+    this.persistLocalStep1Drafts();
+    if (!firestoreConfigured()) return;
+    try {
+      const allDocs = await this.regStore.list();
+      for (const doc of allDocs) {
+        const id = String(doc?.id || '');
+        if (id.startsWith('step1_draft_')) {
+          await this.regStore.delete(id);
+        }
+      }
+    } catch {
+      // ignore cleanup errors
+    }
   }
 
   async loadZaloInbox(): Promise<{

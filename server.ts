@@ -1614,6 +1614,39 @@ app.get('/api/health-check/registrations', requirePersonnelSession, async (_req,
   }
 });
 
+app.get('/api/health-check/step1-drafts', requirePersonnelSession, async (_req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const userEmail = String(res.locals.personnelUser?.email || res.locals.personnelUser?.id || '');
+    const result = await healthNotificationStore.loadStep1Drafts(userEmail);
+    res.json({
+      success: true,
+      provider: result.provider,
+      drafts: result.drafts,
+      updatedAt: result.updatedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.put('/api/health-check/step1-drafts', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const userEmail = String(res.locals.personnelUser?.email || res.locals.personnelUser?.id || '');
+    const drafts = Array.isArray(req.body?.drafts) ? req.body.drafts : [];
+    const result = await healthNotificationStore.saveStep1Drafts(userEmail, drafts);
+    res.json({
+      success: true,
+      provider: result.provider,
+      drafts: result.drafts,
+      updatedAt: result.updatedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
 app.put('/api/health-check/registrations', requirePersonnelSession, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
@@ -1623,6 +1656,39 @@ app.put('/api/health-check/registrations', requirePersonnelSession, async (req, 
       success: true,
       provider: result.provider,
       registrations: result.registrations,
+      updatedAt: result.updatedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.get('/api/health-check/step1-drafts', requirePersonnelSession, async (_req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const userEmail = String(res.locals.personnelUser?.email || res.locals.personnelUser?.id || '');
+    const result = await healthNotificationStore.loadStep1Drafts(userEmail);
+    res.json({
+      success: true,
+      provider: result.provider,
+      drafts: result.drafts,
+      updatedAt: result.updatedAt,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: (error as Error).message });
+  }
+});
+
+app.put('/api/health-check/step1-drafts', requirePersonnelSession, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const userEmail = String(res.locals.personnelUser?.email || res.locals.personnelUser?.id || '');
+    const drafts = Array.isArray(req.body?.drafts) ? req.body.drafts : [];
+    const result = await healthNotificationStore.saveStep1Drafts(userEmail, drafts);
+    res.json({
+      success: true,
+      provider: result.provider,
+      drafts: result.drafts,
       updatedAt: result.updatedAt,
     });
   } catch (error) {
@@ -1655,6 +1721,7 @@ app.post('/api/admin/clear-demo-data', requirePersonnelSession, async (req, res)
 
     if (clearHealth) {
       await healthNotificationStore.saveRegistrations([]);
+      await healthNotificationStore.clearAllStep1Drafts();
       await healthNotificationStore.clearNotifications('ALL');
       await healthNotificationStore.consumeZaloInboxItems([]);
       summary.clearedHealthRegistrations = true;

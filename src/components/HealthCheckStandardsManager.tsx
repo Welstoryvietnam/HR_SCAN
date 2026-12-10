@@ -21,8 +21,11 @@ import {
   publishAppNotification,
   syncHealthRegistrationsToCloud,
   fetchHealthRegistrationsFromCloud,
+  fetchStep1HealthDraftsFromCloud,
+  syncStep1HealthDraftsToCloud,
   HEALTH_REGISTRATIONS_CLOUD_EVENT,
 } from '../utils/healthNotificationService';
+import { OrgRoomAutocomplete } from './OrgRoomAutocomplete';
 import { optimizeImageFile } from '../utils/imageOptimizer';
 import { extractOCRGroup } from '../utils/ocrClient';
 import { DEFAULT_JOB_POSITIONS } from '../data/jobPositionHierarchy';
@@ -771,6 +774,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       }
       setRecruitmentRegs([]);
       setDraftRecruitmentRegs([]);
+      setStep1DraftSavedAt('');
+      void syncStep1HealthDraftsToCloud([]);
       setZaloInboxItems([]);
       try {
         localStorage.setItem('hr_recruitment_health_regs', JSON.stringify([]));
@@ -833,9 +838,12 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   }, [recruitmentRegs.length, completedHealthCheckRegs.length, standards.length, providers.length]);
 
   // Bước 1: Danh sách đăng ký nháp tại Bảng 2 (chỉ đẩy sang Bước 2 sau khi nhấn "Gửi đăng ký")
+  const step1DraftStorageKey = `hr_recruitment_health_drafts_${(currentUser.email || 'default').toLowerCase()}`;
   const [draftRecruitmentRegs, setDraftRecruitmentRegs] = useState<RecruitmentHealthRegItem[]>(() => {
     try {
-      const cached = localStorage.getItem('hr_recruitment_health_drafts');
+      const cached =
+        localStorage.getItem(step1DraftStorageKey) ??
+        localStorage.getItem('hr_recruitment_health_drafts');
       if (cached !== null) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed)) return parsed;
@@ -843,12 +851,67 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     } catch {}
     return [];
   });
+  const [step1DraftSavedAt, setStep1DraftSavedAt] = useState<string>('');
+  const [isSavingStep1Draft, setIsSavingStep1Draft] = useState(false);
+  const step1CloudLoadedRef = React.useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    step1CloudLoadedRef.current = false;
+    void fetchStep1HealthDraftsFromCloud().then((res) => {
+      if (!active) return;
+      if (res && Array.isArray(res.drafts)) {
+        if (res.drafts.length > 0) {
+          setDraftRecruitmentRegs(res.drafts);
+          try {
+            localStorage.setItem(step1DraftStorageKey, JSON.stringify(res.drafts));
+          } catch {}
+        }
+        if (res.updatedAt) setStep1DraftSavedAt(res.updatedAt);
+      }
+      step1CloudLoadedRef.current = true;
+    });
+    return () => {
+      active = false;
+    };
+  }, [step1DraftStorageKey]);
 
   useEffect(() => {
     try {
+      localStorage.setItem(step1DraftStorageKey, JSON.stringify(draftRecruitmentRegs));
       localStorage.setItem('hr_recruitment_health_drafts', JSON.stringify(draftRecruitmentRegs));
     } catch {}
-  }, [draftRecruitmentRegs]);
+
+    if (!step1CloudLoadedRef.current) return;
+    const timer = window.setTimeout(() => {
+      void syncStep1HealthDraftsToCloud(draftRecruitmentRegs).then((res) => {
+        if (res.ok && res.updatedAt) {
+          setStep1DraftSavedAt(res.updatedAt);
+        }
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [draftRecruitmentRegs, step1DraftStorageKey]);
+
+  const handleSaveStep1Draft = async () => {
+    setIsSavingStep1Draft(true);
+    try {
+      localStorage.setItem(step1DraftStorageKey, JSON.stringify(draftRecruitmentRegs));
+      localStorage.setItem('hr_recruitment_health_drafts', JSON.stringify(draftRecruitmentRegs));
+      const res = await syncStep1HealthDraftsToCloud(draftRecruitmentRegs);
+      if (res.ok) {
+        if (res.updatedAt) setStep1DraftSavedAt(res.updatedAt);
+        showToast(
+          'success',
+          `Đã lưu tạm ${draftRecruitmentRegs.length} hồ sơ Bước 1 lên Cloud! Bạn có thể đăng nhập trên thiết bị khác để tiếp tục.`
+        );
+      } else {
+        showToast('error', 'Không thể đồng bộ lưu tạm lên Cloud lúc này, đã lưu cục bộ trên trình duyệt.');
+      }
+    } finally {
+      setIsSavingStep1Draft(false);
+    }
+  };
 
   // 2 lựa chọn đầu vào Bước 1: (1) Lấy kết quả từ nhóm Zalo | (2) Upload ảnh CCCD trực tiếp
   interface ZaloKskInboxItem {
@@ -1618,6 +1681,8 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       const nextList = [...readyItems, ...recruitmentRegs];
       setRecruitmentRegs(nextList);
       setDraftRecruitmentRegs([]);
+      setStep1DraftSavedAt('');
+      void syncStep1HealthDraftsToCloud([]);
       setConfirmDeleteRegId(null);
       setDuplicateWarningModal(null);
       void notifyNewHealthCheckRegistrations(readyItems, currentUser, nextList);
@@ -3537,6 +3602,26 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {step1DraftSavedAt && (
+                  <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                    Đã lưu tạm:{' '}
+                    {new Date(step1DraftSavedAt).toLocaleTimeString('vi-VN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleSaveStep1Draft()}
+                  disabled={isSavingStep1Draft}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-800 text-xs font-bold transition cursor-pointer"
+                  title="Lưu tạm danh sách Bước 1 lên tài khoản Cloud để tiếp tục trên thiết bị khác"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{isSavingStep1Draft ? 'Đang lưu tạm...' : 'Lưu tạm'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleAddInlineBlankReg}
@@ -3589,30 +3674,36 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       return (
                         <tr key={reg.id} className="hover:bg-slate-50/80 transition align-top">
                           <td className="p-2.5 text-center font-bold text-slate-600 pt-3.5">{idx + 1}</td>
-                          <td className="p-2">
-                            <select
+                          <td className="p-2 min-w-[175px]">
+                            <OrgRoomAutocomplete
                               value={reg.phong}
-                              onChange={(e) => {
-                                const nextPhong = e.target.value;
-                                const matched = allPhongs.find((p) => p.phong === nextPhong);
+                              options={allPhongs}
+                              placeholder="Gõ tên bếp (VD: SJ)..."
+                              onChangeText={(nextPhong) => {
+                                const exact = allPhongs.find(
+                                  (p) => p.phong.toLowerCase() === nextPhong.trim().toLowerCase()
+                                );
                                 handleInlineUpdateReg(reg.id, {
                                   phong: nextPhong,
-                                  ban: matched?.ban || reg.ban,
-                                  khoi: matched?.khoi || reg.khoi,
-                                  nhaCungCap: lookupNhaCungCap(nextPhong),
+                                  ...(exact
+                                    ? {
+                                        ban: exact.ban,
+                                        khoi: exact.khoi,
+                                        nhaCungCap: lookupNhaCungCap(exact.phong),
+                                      }
+                                    : {}),
                                 });
                               }}
-                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-semibold text-slate-900 outline-none"
-                            >
-                              {!allPhongs.some((p) => p.phong === reg.phong) && reg.phong && (
-                                <option value={reg.phong}>{reg.phong}</option>
-                              )}
-                              {allPhongs.map((p) => (
-                                <option key={p.phong} value={p.phong}>
-                                  {p.phong}
-                                </option>
-                              ))}
-                            </select>
+                              onSelectOption={(matched) => {
+                                handleInlineUpdateReg(reg.id, {
+                                  phong: matched.phong,
+                                  ban: matched.ban,
+                                  khoi: matched.khoi,
+                                  nhaCungCap: lookupNhaCungCap(matched.phong),
+                                });
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-semibold text-slate-900 outline-none"
+                            />
                           </td>
                           <td className="p-2">
                             <input
@@ -7511,11 +7602,29 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Phòng</label>
-                  <select value={regPhong} onChange={(e) => handleRegPhongChange(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white font-medium">
-                    {DEFAULT_ORGANIZATION_HIERARCHY.find(k => k.name === regKhoi)?.bans.find(b => b.name === regBan)?.phongs.map((p) => (
-                      <option key={p.id} value={p.name}>{p.name}</option>
-                    ))}
-                  </select>
+                  <OrgRoomAutocomplete
+                    value={regPhong}
+                    options={allPhongs}
+                    placeholder="Gõ tên bếp / phòng..."
+                    onChangeText={(nextPhong) => {
+                      const exact = allPhongs.find(
+                        (p) => p.phong.toLowerCase() === nextPhong.trim().toLowerCase()
+                      );
+                      if (exact) {
+                        setRegKhoi(exact.khoi);
+                        setRegBan(exact.ban);
+                        handleRegPhongChange(exact.phong);
+                      } else {
+                        setRegPhong(nextPhong);
+                      }
+                    }}
+                    onSelectOption={(matched) => {
+                      setRegKhoi(matched.khoi);
+                      setRegBan(matched.ban);
+                      handleRegPhongChange(matched.phong);
+                    }}
+                    className="px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                  />
                 </div>
               </div>
 
