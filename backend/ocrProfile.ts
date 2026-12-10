@@ -1,5 +1,6 @@
 import type {DocumentExtractionResult,ThanhVienHoGiaDinh} from '../src/types.js';
 import {applyVneidHouseholdRule} from '../src/utils/household.js';
+import {formatPermanentAddressExport} from '../src/utils/dateFormat.js';
 import {OCRError,type OCRPage} from './ocrService.js';
 import {GEMINI_TRANSCRIPT_SEPARATOR} from './visionFormat.js';
 export interface OCRDocument {id:string;fileName?:string;docType?:string;pages:OCRPage[];}
@@ -261,7 +262,7 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
   const phones=unique(identity.flatMap(mobileNumbers));
   const finalHoTen = names.length===1 ? names[0] : '';
   const finalCCCD = ids.length===1 ? ids[0] : '';
-  const finalThuongTru = first(residence) || first(identity.flatMap(text=>addresses(text,labels.diaChiThuongTru)));
+  const finalThuongTru = formatPermanentAddressExport(first(residence) || first(identity.flatMap(text=>addresses(text,labels.diaChiThuongTru))));
   const finalCap = readDate('ngayCap');
   const finalNoiCap = read('noiCap').replace(/^\s*(?:CỤC\s+TRƯỞNG|Cục\s+trưởng)\s+/iu, '').replace(/\s+/g, ' ').trim();
   const cccdFrontTexts = docs

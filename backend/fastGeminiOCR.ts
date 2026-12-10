@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { OCRError, type OCRPage } from './ocrService.js';
 import type { DocumentExtractionResult, ThanhVienGiaDinh, ThanhVienHoGiaDinh } from '../src/types.js';
 import { applyVneidHouseholdRule } from '../src/utils/household.js';
+import { formatPermanentAddressExport } from '../src/utils/dateFormat.js';
 
 interface FastDocumentInput {
   id?: string;
@@ -284,7 +285,7 @@ export async function extractEmployeeWithGeminiVision(
     ? 'Không thời hạn'
     : formatISOToDisplayDate(normalizeDateToISO(parsed.ngayHetHanCCCD || ''));
 
-  const noiThuongTru = stripVneidTrailingLabels((parsed.noiThuongTru || parsed.diaChiThuongTru || '').toString().trim());
+  const noiThuongTru = formatPermanentAddressExport((parsed.noiThuongTru || parsed.diaChiThuongTru || '').toString().trim());
   const diaChiThuongTru = noiThuongTru;
   const diaChiTamTru = stripVneidTrailingLabels((parsed.diaChiTamTru || noiThuongTru).toString().trim());
 

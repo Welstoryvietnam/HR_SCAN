@@ -51,3 +51,15 @@ export function stripVneidTrailingLabels(val?: string): string {
     .replace(/[,\s;:.-]+$/g, '')
     .trim();
 }
+
+export function formatPermanentAddressExport(val?: string): string {
+  const cleaned = stripVneidTrailingLabels(val);
+  if (!cleaned) return '';
+  return cleaned
+    .replace(/(^|,\s*)Thành\s+phố\s+/giu, '$1TP. ')
+    .replace(/(^|,\s*)Phường\s+/giu, '$1P. ')
+    .replace(/(^|,\s*)Xã\s+/giu, '$1X. ')
+    .replace(/(^|,\s*)Tỉnh\s+/giu, '$1T. ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}

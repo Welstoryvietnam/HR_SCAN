@@ -37,6 +37,7 @@ test('Mẫu Biến Động Nhân Sự chuẩn 44 cột khớp chính xác với 
     gioiTinh: 'Nam',
     ngayCap: '10/05/2021',
     noiCap: 'Cục Cảnh sát QLHC về TTXH',
+    nguyenQuan: 'Xã Thiện Tân, Huyện Hữu Lũng, Tỉnh Lạng Sơn',
     queQuan: 'Hà Nội',
     diaChiThuongTru: 'Số 10 Phố Duy Tân, Phường Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
     diaChiTamTru: 'Phường Mỹ Đình 2, Nam Từ Liêm, Hà Nội',
@@ -79,8 +80,9 @@ test('Mẫu Biến Động Nhân Sự chuẩn 44 cột khớp chính xác với 
   assert.equal(rowValues[2], 'Bếp FPT Tower'); // Phòng
   assert.equal(rowValues[4], 'NGUYỄN VĂN MẪU'); // Họ và tên
   assert.equal(rowValues[5], '01/11/2026'); // Ngày vào
-  assert.equal(rowValues[7], 'Hà Nội'); // Quê quán VNeID
-  assert.equal(rowValues[8], 'Số 10 Phố Duy Tân, Phường Dịch Vọng Hậu, Cầu Giấy, Hà Nội'); // Thường trú
+  assert.equal(rowValues[6], 'Xã Thiện Tân, Huyện Hữu Lũng, Tỉnh Lạng Sơn'); // Cột G: Nguyên quán (CCCD)
+  assert.equal(rowValues[7], 'Hà Nội'); // Cột H: Quê quán VNeID (sau sáp nhập)
+  assert.equal(rowValues[8], 'Số 10 Phố Duy Tân, P. Dịch Vọng Hậu, Cầu Giấy, Hà Nội'); // Thường trú viết tắt P.
   assert.equal(rowValues[10], '0901234567'); // Điện thoại
   assert.equal(rowValues[12], '001095012345'); // CCCD
   assert.equal(rowValues[17], 'Đầu Bếp'); // Công việc
@@ -107,4 +109,13 @@ test('Mẫu Biến Động Nhân Sự chuẩn 44 cột khớp chính xác với 
   assert.ok(csv.startsWith('\uFEFF'));
   const lines = csv.trim().split('\n');
   assert.ok(lines.length >= 2);
+
+  const langSonRow = getBienDongRowValues(
+    {
+      ...sampleRecord,
+      diaChiThuongTru: 'Thôn Quyết Thắng, Xã Thiện Tân, Tỉnh Lạng Sơn Trạng thái công dân Còn sống',
+    },
+    0
+  );
+  assert.equal(langSonRow[8], 'Thôn Quyết Thắng, X. Thiện Tân, T. Lạng Sơn');
 });

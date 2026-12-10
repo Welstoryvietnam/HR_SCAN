@@ -12,7 +12,7 @@ import { isKskRegVisibleToUser } from '../utils/healthCheckStepLock';
 import { optimizeImageFile } from '../utils/imageOptimizer';
 import { extractOCRGroup } from '../utils/ocrClient';
 import { checkGroupDuplicateCCCD, normalizeCCCD } from '../utils/duplicateCheck';
-import { formatDateDDMMYYYY, normalizeNoiCap } from '../utils/dateFormat';
+import { formatDateDDMMYYYY, formatPermanentAddressExport, normalizeNoiCap } from '../utils/dateFormat';
 import { applyVneidHouseholdRule } from '../utils/household';
 import {
   DOC_TYPE_OPTIONS,
@@ -127,7 +127,6 @@ const kskCandidateToForm = (reg: RecruitmentHealthRegItem): Step1EmployeeForm =>
   if (reg.nguyenQuan) {
     const cleanOrigin = reg.nguyenQuan.trim();
     form.nguyenQuan = cleanOrigin;
-    form.queQuan = cleanOrigin;
     locked.push('nguyenQuan');
   }
   setIfVal('gioiTinh', reg.gioiTinh);
@@ -697,10 +696,12 @@ export function DocumentUploader({
           const mergedNgaySinh = fillMissing('ngaySinh', cur.ngaySinh, ocrDob);
           const mergedGioiTinh = fillMissing('gioiTinh', cur.gioiTinh, d.gioiTinh);
           const mergedDanToc = fillMissing('danToc', cur.danToc, d.danToc);
-          const mergedDiaChiThuongTru = fillMissing(
-            'diaChiThuongTru',
-            cur.diaChiThuongTru,
-            d.diaChiThuongTru || d.noiThuongTru
+          const mergedDiaChiThuongTru = formatPermanentAddressExport(
+            fillMissing(
+              'diaChiThuongTru',
+              cur.diaChiThuongTru,
+              d.diaChiThuongTru || d.noiThuongTru
+            )
           );
 
           const hasVneidInGroup =
@@ -740,7 +741,10 @@ export function DocumentUploader({
             ngayHetHanCCCD: fillMissing('ngayHetHanCCCD', cur.ngayHetHanCCCD, ocrHetHan),
             noiCap: normalizeNoiCap(fillMissing('noiCap', cur.noiCap, d.noiCap || d.noiCapCCCD)),
             nguyenQuan: fillMissing('nguyenQuan', cur.nguyenQuan, d.nguyenQuan),
-            queQuan: fillMissing('queQuan', cur.queQuan, d.queQuan),
+            queQuan:
+              d.nguonDiaChi === 'VNeID' && d.queQuan
+                ? d.queQuan
+                : fillMissing('queQuan', cur.queQuan, d.queQuan),
             diaChiThuongTru: mergedDiaChiThuongTru,
             nguonDiaChi: cur.nguonDiaChi || d.nguonDiaChi,
             ghiChuSapNhap: fillMissing('ghiChuSapNhap', cur.ghiChuSapNhap, d.ghiChuSapNhap),

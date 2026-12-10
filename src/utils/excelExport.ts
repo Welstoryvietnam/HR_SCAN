@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { NhanSuRecord } from '../types';
-import { formatDateDDMMYYYY, normalizeNoiCap, stripVneidTrailingLabels } from './dateFormat';
+import { formatDateDDMMYYYY, formatPermanentAddressExport, normalizeNoiCap, stripVneidTrailingLabels } from './dateFormat';
 
 export type ColumnColorGroup = 'navy' | 'light_blue' | 'olive_green' | 'fpt_yellow';
 
@@ -801,7 +801,7 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
     formatDateDDMMYYYY(r.ngayVaoLam), // 6: Ngày vào
     nguyenQuan, // 7: Nguyên quán\n (theo CCCD)
     queQuanVNID, // 8: Quê quán\n (sau sáp nhập)\n (lấy các trường thông tin theo VNID)
-    stripVneidTrailingLabels(r.diaChiThuongTru || ''), // 9: Địa chỉ thường trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
+    formatPermanentAddressExport(r.diaChiThuongTru || ''), // 9: Địa chỉ thường trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
     stripVneidTrailingLabels(r.diaChiTamTru || ''), // 10: Địa chỉ tạm trú\n (sau sáp nhập)\n (Số nhà/Đường/Xóm, Thôn, Xã/Phường/Thị trấn, Tỉnh)
     r.soDienThoai || '', // 11: Điện thoại
     r.gioiTinh || 'Nam', // 12: Giới tính

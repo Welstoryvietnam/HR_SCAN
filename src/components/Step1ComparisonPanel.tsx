@@ -13,7 +13,7 @@ import {
   findSystemDuplicateCCCD,
   normalizeCCCD,
 } from '../utils/duplicateCheck';
-import { formatDateDDMMYYYY } from '../utils/dateFormat';
+import { formatDateDDMMYYYY, formatPermanentAddressExport } from '../utils/dateFormat';
 import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   AlertTriangle,
@@ -163,7 +163,7 @@ export const draftToStep1Form = (draft: BatchEmployeeDraft): Step1EmployeeForm =
   noiCap: draft.noiCap || '',
   nguyenQuan: draft.nguyenQuan || '',
   queQuan: draft.queQuan || '',
-  diaChiThuongTru: draft.diaChiThuongTru || '',
+  diaChiThuongTru: formatPermanentAddressExport(draft.diaChiThuongTru || ''),
   nguonDiaChi: draft.nguonDiaChi,
   ghiChuSapNhap: draft.ghiChuSapNhap || '',
   soDienThoai: draft.soDienThoai || '',
@@ -217,7 +217,7 @@ export const step1FormToDraft = (
   noiCap: form.noiCap.trim(),
   nguyenQuan: form.nguyenQuan.trim(),
   queQuan: form.queQuan.trim(),
-  diaChiThuongTru: form.diaChiThuongTru.trim(),
+  diaChiThuongTru: formatPermanentAddressExport(form.diaChiThuongTru.trim()),
   nguonDiaChi: form.nguonDiaChi,
   ghiChuSapNhap: form.ghiChuSapNhap.trim(),
   soDienThoai: form.soDienThoai.trim(),
@@ -671,7 +671,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div>
-              {renderFieldLabel('Quê quán (theo CCCD Bước 1 KSK)', 'nguyenQuan', false, ['nguyên quán'], activeForm.nguyenQuan)}
+              {renderFieldLabel('Nguyên quán (theo CCCD Bước 1 KSK)', 'nguyenQuan', false, ['nguyên quán'], activeForm.nguyenQuan)}
               <textarea
                 rows={2}
                 value={activeForm.nguyenQuan}
@@ -682,12 +682,12 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             </div>
 
             <div>
-              {renderFieldLabel('Quê quán (hiện tại / VNeID)', 'queQuan', true, ['quê quán'], activeForm.queQuan)}
+              {renderFieldLabel('Quê quán (sau sáp nhập — lấy theo VNeID)', 'queQuan', true, ['quê quán'], activeForm.queQuan)}
               <textarea
                 rows={2}
                 value={activeForm.queQuan}
                 onChange={(e) => onUpdateForm({ queQuan: e.target.value })}
-                placeholder="Xã/Phường, Huyện/Quận, Tỉnh/TP..."
+                placeholder="Dòng Quê quán trên VNeID (sau sáp nhập)..."
                 className={inputClass(isFieldFlagged(['quê quán'], activeForm.queQuan))}
               />
             </div>
@@ -698,7 +698,13 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
                 rows={2}
                 value={activeForm.diaChiThuongTru}
                 onChange={(e) => onUpdateForm({ diaChiThuongTru: e.target.value })}
-                placeholder="Số nhà, đường, phường/xã mới nhất..."
+                onBlur={(e) => {
+                  const formatted = formatPermanentAddressExport(e.target.value);
+                  if (formatted !== e.target.value) {
+                    onUpdateForm({ diaChiThuongTru: formatted });
+                  }
+                }}
+                placeholder="Số nhà, đường, P./X., T./TP. mới nhất..."
                 className={inputClass(isFieldFlagged(['thường trú'], activeForm.diaChiThuongTru))}
               />
             </div>
