@@ -823,7 +823,7 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
     rawRec.xacMinhHocVan || 'Chưa xác minh', // 28: Xác minh học vấn (Offline/Online)
     r.emailCaNhan || '', // 29: Email cá nhân (nếu có)
     rawRec.cmndCu || rawRec.soCMNDCu || '', // 30: CMND cũ
-    r.ngayHetHanCCCD || r.ghiChu || '', // 31: Note (Ngày hết hạn CCCD)
+    formatDateDDMMYYYY(r.ngayHetHanCCCD) || r.ghiChu || '', // 31: Note (Ngày hết hạn CCCD)
     lcb, // 32: Lương Cơ bản
     pcCV, // 33: Trợ cấp chức vụ
     pcFPT, // 34: Trợ cấp đặc thù (FPT)

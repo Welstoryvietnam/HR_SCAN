@@ -52,11 +52,10 @@ const FAST_SYSTEM_INSTRUCTION = `Bạn là chuyên gia số hóa hồ sơ nhân 
 
 👨‍👩‍👧‍👦 QUY TẮC THÀNH VIÊN HỘ GIA ĐÌNH (thanhVienHoGiaDinh / HouseholdMember):
 1. Đọc thông tin chủ hộ trên VNeID theo đúng phân mục "Thông tin cư trú" -> trường thông tin con "Thông tin chủ hộ thường trú" (gồm Họ và tên chủ hộ, Ngày sinh, Giới tính, Dân tộc, Quốc tịch, Nơi thường trú nếu hiển thị) và "Mối quan hệ với chủ hộ" của nhân viên mới (hoặc Giấy xác nhận thông tin về cư trú). Đưa tên chủ hộ vào "hoTenChuHo", mối quan hệ của nhân viên mới với chủ hộ vào "quanHeChuHo", và các thông tin chi tiết của chủ hộ (nếu thấy rõ trên ảnh) vào "chuHoInfo".
-2. Trường hợp 1 — Chủ hộ thường trú CŨNG CHÍNH LÀ nhân viên mới (đương sự): Vẫn PHẢI lấy thông tin nhân viên mới vào mảng thanhVienHoGiaDinh với tư cách Chủ hộ (quanHeVoiChuHo = "Chủ hộ").
-3. Trường hợp 2 — Chủ hộ thường trú KHÁC với nhân viên mới (đương sự): PHẢI lấy vào mảng thanhVienHoGiaDinh BAO GỒM CẢ:
+2. Trường hợp 1 — Chủ hộ thường trú CŨNG CHÍNH LÀ nhân viên mới (đương sự): CHỈ lấy 1 dòng thông tin nhân viên mới vào mảng thanhVienHoGiaDinh với tư cách Chủ hộ (quanHeVoiChuHo = "Chủ hộ").
+3. Trường hợp 2 — Chủ hộ thường trú KHÁC với nhân viên mới (đương sự): CHỈ lấy vào mảng thanhVienHoGiaDinh đúng 2 người sau:
    - Thông tin "Thông tin chủ hộ thường trú" (với quanHeVoiChuHo = "Chủ hộ"), VÀ
-   - Thông tin của chính nhân viên mới / đương sự (với quanHeVoiChuHo đúng theo "Mối quan hệ với chủ hộ" trên VNeID, VD: "Con đẻ", "Vợ", "Chồng"...),
-   - Kèm các thành viên khác trong hộ nếu VNeID có hiển thị.
+   - Thông tin của chính nhân viên mới / đương sự (với quanHeVoiChuHo đúng theo "Mối quan hệ với chủ hộ" trên VNeID, VD: "Con đẻ", "Vợ", "Chồng"...). Không lấy thêm các thành viên khác ngoài 2 người này.
 
 📐 PHẦN 2 & 3: QUY TẮC CHUẨN HÓA DỮ LIỆU ĐẦU RA (SOP & DATA INTEGRITY - CHỐNG SUY ĐOÁN)
 1. Tính trung thực tuyệt đối: Không suy diễn, không tự bịa dữ liệu nếu giấy tờ không thể hiện rõ. Nếu mờ/thiếu -> điền "", đẩy tên trường vào thongTinChuaRo & sinh câu hỏi vào cauHoiLamRo.
