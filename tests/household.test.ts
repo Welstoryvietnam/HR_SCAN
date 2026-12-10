@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyVneidHouseholdRule } from '../src/utils/household';
 
-test('Trường hợp 1: Nhân viên mới là Chủ hộ -> chỉ lấy 1 dòng Chủ hộ', () => {
+test('Trường hợp 1: Nhân viên mới là Chủ hộ -> giữ Chủ hộ và các thành viên khác trên VNeID', () => {
   const result = applyVneidHouseholdRule({
     employee: {
       hoVaTen: 'NGUYỄN VĂN AN',
@@ -20,12 +20,13 @@ test('Trường hợp 1: Nhân viên mới là Chủ hộ -> chỉ lấy 1 dòng
     hasVneidContext: true,
   });
 
-  assert.equal(result.length, 1);
+  assert.equal(result.length, 2);
   assert.equal(result[0].hoTen, 'NGUYỄN VĂN AN');
   assert.equal(result[0].quanHeVoiChuHo, 'Chủ hộ');
+  assert.equal(result[1].hoTen, 'TRẦN THỊ HOA');
 });
 
-test('Trường hợp 2: Chủ hộ là người khác -> chỉ lấy đúng Chủ hộ thường trú và Nhân viên mới', () => {
+test('Trường hợp 2: Chủ hộ là người khác -> đưa cả Chủ hộ, Nhân viên mới và các thành viên khác trên VNeID', () => {
   const result = applyVneidHouseholdRule({
     employee: {
       hoVaTen: 'NGUYỄN VĂN AN',
@@ -49,9 +50,10 @@ test('Trường hợp 2: Chủ hộ là người khác -> chỉ lấy đúng Ch�
     hasVneidContext: true,
   });
 
-  assert.equal(result.length, 2);
+  assert.equal(result.length, 3);
   assert.equal(result[0].hoTen, 'NGUYỄN VĂN BÌNH');
   assert.equal(result[0].quanHeVoiChuHo, 'Chủ hộ');
   assert.equal(result[1].hoTen, 'NGUYỄN VĂN AN');
   assert.equal(result[1].quanHeVoiChuHo, 'Con đẻ');
+  assert.equal(result[2].hoTen, 'LÊ THỊ LAN');
 });

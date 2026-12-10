@@ -493,7 +493,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
       sheet.mergeCells('A1:G1');
       const titleCell = sheet.getCell('A1');
       titleCell.value = 'DANH SÁCH CƠ CẤU TỔ CHỨC (KHỐI → BAN → PHÒNG / BỘ PHẬN)';
-      titleCell.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3C72' } };
       titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
       sheet.getRow(1).height = 28;
@@ -501,7 +501,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
       sheet.mergeCells('A2:G2');
       const metaCell = sheet.getCell('A2');
       metaCell.value = `Ngày xuất: ${new Date().toLocaleString('vi-VN')} | Tổng: ${orgStats.totalTeams} Khối · ${orgStats.totalGroups} Ban · ${orgStats.totalParts} Phòng${orgSearch.trim() ? ` (Đang lọc theo "${orgSearch.trim()}")` : ''}`;
-      metaCell.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF334155' } };
+      metaCell.font = { name: 'Times New Roman', size: 10, italic: true, color: { argb: 'FF334155' } };
       metaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
       metaCell.alignment = { vertical: 'middle', horizontal: 'left' };
       sheet.getRow(2).height = 20;
@@ -511,7 +511,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
       headerRow.values = headers;
       headerRow.height = 24;
       headerRow.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         cell.border = {
@@ -527,7 +527,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
         row.height = 20;
         const bg = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
         row.eachCell((cell, colNum) => {
-          cell.font = { name: 'Arial', size: 10, bold: colNum === 2 };
+          cell.font = { name: 'Times New Roman', size: 10, bold: colNum === 2 };
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
           cell.alignment = {
             vertical: 'middle',
@@ -559,7 +559,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
       const sHead = summarySheet.getRow(1);
       sHead.height = 24;
       sHead.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3C72' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
       });
@@ -573,7 +573,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
         sumParts += pCount;
         const row = summarySheet.addRow([i + 1, k.name, gCount, pCount]);
         row.eachCell((cell, colNum) => {
-          cell.font = { name: 'Arial', size: 10 };
+          cell.font = { name: 'Times New Roman', size: 10 };
           cell.alignment = { vertical: 'middle', horizontal: colNum === 2 ? 'left' : 'center' };
           cell.border = {
             top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
@@ -586,7 +586,7 @@ export const OrganizationHierarchyManager: React.FC<OrganizationHierarchyManager
 
       const totalRow = summarySheet.addRow(['', 'TỔNG CỘNG', sumGroups, sumParts]);
       totalRow.eachCell((cell, colNum) => {
-        cell.font = { name: 'Arial', size: 10, bold: true };
+        cell.font = { name: 'Times New Roman', size: 10, bold: true };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
         cell.alignment = { vertical: 'middle', horizontal: colNum === 2 ? 'left' : 'center' };
       });

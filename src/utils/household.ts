@@ -208,11 +208,9 @@ export function applyVneidHouseholdRule(input: VneidHouseholdRuleInput): ThanhVi
     }
   }
 
-  // Chỉ fallback về normalizedList nếu chưa xác định được cả Chủ hộ lẫn Nhân viên mới
-  if (resultMap.size === 0) {
-    for (const member of normalizedList) {
-      upsertMember(member);
-    }
+  // Giữ lại các thành viên khác đã đọc được từ VNeID và gộp không trùng lặp
+  for (const member of normalizedList) {
+    upsertMember(member);
   }
 
   return Array.from(resultMap.values()).filter((member) =>

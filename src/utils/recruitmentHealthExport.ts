@@ -110,7 +110,7 @@ function appendSheetToWorkbook(
   sheet.mergeCells('A1:U1');
   const titleCell = sheet.getCell('A1');
   titleCell.value = title;
-  titleCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+  titleCell.font = { name: 'Times New Roman', bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
   titleCell.fill = {
     type: 'pattern',
     pattern: 'solid',
@@ -122,7 +122,7 @@ function appendSheetToWorkbook(
   const headerRow = sheet.addRow(HEADERS);
   headerRow.height = 24;
   headerRow.eachCell((cell) => {
-    cell.font = { bold: true, size: 10, color: { argb: 'FF1E293B' } };
+    cell.font = { name: 'Times New Roman', bold: true, size: 10, color: { argb: 'FF1E293B' } };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
@@ -171,7 +171,7 @@ function appendSheetToWorkbook(
     ]);
 
     row.eachCell((cell, colNumber) => {
-      cell.font = { size: 10, color: { argb: 'FF0F172A' } };
+      cell.font = { name: 'Times New Roman', size: 10, color: { argb: 'FF0F172A' } };
       cell.alignment = {
         horizontal: colNumber === 1 || colNumber === 13 || colNumber === 14 || colNumber === 15 ? 'center' : 'left',
         vertical: 'middle',

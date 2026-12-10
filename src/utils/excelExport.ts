@@ -864,7 +864,7 @@ export async function buildBienDongNhanSuWorkbook(records: NhanSuRecord[]): Prom
       fgColor: { argb: col.bgColor },
     };
     cell.font = {
-      name: 'Calibri',
+      name: 'Times New Roman',
       size: 10.5,
       bold: true,
       color: { argb: 'FFFFFFFF' },
@@ -899,6 +899,8 @@ export async function buildBienDongNhanSuWorkbook(records: NhanSuRecord[]): Prom
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
       };
 
+      cell.font = { name: 'Times New Roman', size: 11, color: { argb: 'FF0F172A' } };
+
       if (col.format === 'currency') {
         cell.numFmt = '#,##0" đ"';
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -915,7 +917,7 @@ export async function buildBienDongNhanSuWorkbook(records: NhanSuRecord[]): Prom
           pattern: 'solid',
           fgColor: { argb: 'FFFEF9C3' }, // Vàng chanh nhạt nổi bật
         };
-        cell.font = { name: 'Calibri', bold: true, color: { argb: 'FF854D0E' } };
+        cell.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FF854D0E' } };
       }
     });
   });
