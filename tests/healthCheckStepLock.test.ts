@@ -4,6 +4,7 @@ import {
   applyStep2ItemPatch,
   applyStep2PushToStep3,
   canPushToStep3,
+  isKskRegVisibleToUser,
   isStep2LockedForUser,
   isStep3Pushed,
   type HealthStepLockableRecord,
@@ -106,4 +107,24 @@ test('Sau khi xác nhận & đẩy Bước 3, nhân viên y tế không thể đ
   );
   assert.equal(adminAttempt.blockedLockedFields, false);
   assert.equal(adminAttempt.nextDrafts[0].trangThai, 'Đã khám (không đạt)');
+});
+
+test('Bước 3 chỉ hiển thị ứng viên do chính User đó đăng ký (Admin và Y tế xem được tất cả)', () => {
+  const regNam1 = { nguoiDangKy: 'Hà Văn Nam', nguoiDangKyEmail: 'nam.hv@welstory.com' };
+  const regNamLegacy = { nguoiDangKy: 'Hà Văn Nam' };
+  const regOther = { nguoiDangKy: 'Bùi Văn Nhiệm', nguoiDangKyEmail: 'nhiem.bv@welstory.com' };
+
+  const userNam = { email: 'nam.hv@welstory.com', name: 'Hà Văn Nam', role: 'user', hrmRole: 'nhan_vien_tuyen_dung' };
+  const userAdmin = { email: 'admin@welstory.com', name: 'Admin', role: 'admin', hrmRole: 'admin' };
+  const userMedical = { email: 'yte@welstory.com', name: 'Nguyễn Thị Luyến', role: 'user', hrmRole: 'nhan_vien_y_te' };
+
+  assert.equal(isKskRegVisibleToUser(regNam1, userNam), true);
+  assert.equal(isKskRegVisibleToUser(regNamLegacy, userNam), true);
+  assert.equal(isKskRegVisibleToUser(regOther, userNam), false);
+
+  assert.equal(isKskRegVisibleToUser(regNam1, userAdmin), true);
+  assert.equal(isKskRegVisibleToUser(regOther, userAdmin), true);
+
+  assert.equal(isKskRegVisibleToUser(regNam1, userMedical), true);
+  assert.equal(isKskRegVisibleToUser(regOther, userMedical), true);
 });

@@ -215,3 +215,35 @@ export function applyStep2PushToStep3<T extends HealthStepLockableRecord>(
     skippedIncompleteCount,
   };
 }
+
+export interface KskVisibilityUser {
+  email?: string;
+  name?: string;
+  role?: string;
+  hrmRole?: string;
+}
+
+export function isKskRegVisibleToUser(
+  reg: { nguoiDangKy?: string; nguoiDangKyEmail?: string },
+  user?: KskVisibilityUser | null
+): boolean {
+  if (!user) return true;
+  if (user.role === 'admin' || user.hrmRole === 'admin' || user.hrmRole === 'nhan_vien_y_te') {
+    return true;
+  }
+  const userEmail = String(user.email || '').trim().toLowerCase();
+  const userName = String(user.name || '').trim().toLowerCase();
+  const userEmailLocal = userEmail.includes('@') ? userEmail.split('@')[0] : userEmail;
+
+  const regEmail = String(reg.nguoiDangKyEmail || '').trim().toLowerCase();
+  if (regEmail) {
+    return Boolean(userEmail && regEmail === userEmail);
+  }
+
+  const regOwner = String(reg.nguoiDangKy || '').trim().toLowerCase();
+  if (!regOwner) return false;
+  if (userEmail && regOwner === userEmail) return true;
+  if (userName && regOwner === userName) return true;
+  if (userEmailLocal && regOwner === userEmailLocal) return true;
+  return false;
+}

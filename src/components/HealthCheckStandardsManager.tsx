@@ -49,6 +49,7 @@ import {
   applyStep2PushToStep3,
   applyStep3ToggleChoice,
   applyStep3ConfirmSave,
+  isKskRegVisibleToUser,
 } from '../utils/healthCheckStepLock';
 import {
   Stethoscope,
@@ -125,6 +126,7 @@ export interface RecruitmentHealthRegItem {
   ngayHenKham: string;
   ngayKhamSucKhoe?: string;
   nguoiDangKy: string;
+  nguoiDangKyEmail?: string;
   ghiChu: string;
   ghiChuHangMucKhongDat?: string;
   soDienThoai?: string;
@@ -820,9 +822,12 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
   const step3AllPushedRegs = useMemo(() => {
     return recruitmentRegs.filter(
-      (r) => isCompletedHealthCheck(r.trangThai) && isStep3Pushed(r)
+      (r) =>
+        isCompletedHealthCheck(r.trangThai) &&
+        isStep3Pushed(r) &&
+        isKskRegVisibleToUser(r, currentUser)
     );
-  }, [recruitmentRegs]);
+  }, [recruitmentRegs, currentUser]);
 
   const completedHealthCheckRegs = useMemo(() => {
     return step3AllPushedRegs.filter((r) => !isAlreadySavedInHrRecords(r));
@@ -1366,6 +1371,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           ngayDangKyKham: today,
           ngayHenKham: today,
           nguoiDangKy: currentUser.name || currentUser.email,
+          nguoiDangKyEmail: currentUser.email,
           ghiChu: `Đã tải ${slot.files.length} ảnh CCCD`,
           trangThai: 'Chờ khám',
         });
@@ -1541,6 +1547,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         ngayDangKyKham: regNgayDangKyKham,
         ngayHenKham: regNgayHenKham,
         nguoiDangKy: regNguoiDangKy,
+        nguoiDangKyEmail: editingReg?.nguoiDangKyEmail || currentUser.email,
         ghiChu: regGhiChu.trim(),
       };
       const updated = editingReg
@@ -1634,6 +1641,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       ngayDangKyKham: today,
       ngayHenKham: today,
       nguoiDangKy: currentUser.name || currentUser.email,
+      nguoiDangKyEmail: currentUser.email,
       ghiChu: '',
       trangThai: 'Chờ khám',
     };
@@ -1671,6 +1679,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       soDienThoai: r.soDienThoai || '',
       phongBanKhoi: r.phong || r.phongBanKhoi || '',
       viTriViecLam: r.viTriViecLam || [r.congViec, r.chucVu].filter(Boolean).join(' - '),
+      nguoiDangKyEmail: r.nguoiDangKyEmail || currentUser.email,
       trangThai: r.trangThai || 'Chờ khám',
     }));
 

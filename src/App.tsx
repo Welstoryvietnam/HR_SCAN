@@ -1189,6 +1189,7 @@ export default function App() {
               <div className="space-y-4 animate-fade-in">
 
                 <DocumentUploader
+                  currentUser={currentUser}
                   onBusyChange={setUploaderBusy}
                   batchEmployees={batchEmployees}
                   onBatchEmployeesChange={setBatchEmployees}

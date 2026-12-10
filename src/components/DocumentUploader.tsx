@@ -4,9 +4,11 @@ import type {
   EmployeeDocumentGroup,
   NhanSuRecord,
   OptimizedImageFile,
+  UserProfile,
 } from '../types';
 import type { RecruitmentHealthRegItem } from './HealthCheckStandardsManager';
 import { fetchHealthRegistrationsFromCloud } from '../utils/healthNotificationService';
+import { isKskRegVisibleToUser } from '../utils/healthCheckStepLock';
 import { optimizeImageFile } from '../utils/imageOptimizer';
 import { extractOCRGroup } from '../utils/ocrClient';
 import { checkGroupDuplicateCCCD, normalizeCCCD } from '../utils/duplicateCheck';
@@ -48,6 +50,7 @@ import {
 } from 'lucide-react';
 
 interface DocumentUploaderProps {
+  currentUser?: UserProfile;
   onBusyChange?: (busy: boolean) => void;
   batchEmployees?: BatchEmployeeDraft[];
   onBatchEmployeesChange?: (employees: BatchEmployeeDraft[]) => void;
@@ -169,6 +172,7 @@ async function runWithConcurrency<T>(
 }
 
 export function DocumentUploader({
+  currentUser,
   batchEmployees = [],
   onBatchEmployeesChange,
   onCheckpoint,
@@ -426,6 +430,7 @@ export function DocumentUploader({
     const q = pickerSearch.trim().toLowerCase();
     return recruitmentList.filter((reg) => {
       if (!isEligibleFromStep3(reg)) return false;
+      if (!isKskRegVisibleToUser(reg, currentUser)) return false;
       const cleanCccd = normalizeCCCD(reg?.soCCCD || '');
       if (cleanCccd && savedRecordKeys.cccdSet.has(cleanCccd)) return false;
       const nameKey = `${String(reg?.hoVaTen || '').trim().toLowerCase()}__${String(reg?.ngaySinh || '').trim()}`;
@@ -437,7 +442,7 @@ export function DocumentUploader({
         .toLowerCase()
         .includes(q);
     });
-  }, [recruitmentList, savedRecordKeys, pickerSearch, pickerChoiceFilter]);
+  }, [recruitmentList, savedRecordKeys, pickerSearch, pickerChoiceFilter, currentUser]);
 
   const alreadyLoadedCCCDSet = useMemo(() => {
     const set = new Set<string>();
