@@ -20,8 +20,6 @@ import {
   RotateCcw,
   Home,
   BookOpen,
-  ClipboardList,
-  FilePlus2,
   Scale,
   ShieldCheck,
   UserMinus,
@@ -30,12 +28,10 @@ import {
 import { AppTab } from './Header';
 import { HealthSubTab } from './HealthCheckStandardsManager';
 import { BenefitCounts } from './RecruitmentBenefitsManager';
-import { SopCounts } from './HrSopManager';
 import { LaborLawCounts } from './LaborLawManager';
 import {
   UserProfile,
   RecruitmentBenefitSubTab,
-  HrSopSubTab,
   LaborLawSubTab,
 } from '../types';
 
@@ -48,9 +44,6 @@ interface SidebarProps {
   benefitsSubTab: RecruitmentBenefitSubTab;
   onBenefitsSubTabChange: (subTab: RecruitmentBenefitSubTab) => void;
   benefitCounts: BenefitCounts;
-  sopSubTab: HrSopSubTab;
-  onSopSubTabChange: (subTab: HrSopSubTab) => void;
-  sopCounts: SopCounts;
   laborLawSubTab: LaborLawSubTab;
   onLaborLawSubTabChange: (subTab: LaborLawSubTab) => void;
   laborLawCounts: LaborLawCounts;
@@ -69,9 +62,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   benefitsSubTab,
   onBenefitsSubTabChange,
   benefitCounts,
-  sopSubTab,
-  onSopSubTabChange,
-  sopCounts,
   laborLawSubTab,
   onLaborLawSubTabChange,
   laborLawCounts,
@@ -102,11 +92,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const handleSelectBenefitsSubTab = (sub: RecruitmentBenefitSubTab) => {
     onTabChange('benefits');
     onBenefitsSubTabChange(sub);
-  };
-
-  const handleSelectSopSubTab = (sub: HrSopSubTab) => {
-    onTabChange('sop');
-    onSopSubTabChange(sub);
   };
 
   const handleSelectLaborLawSubTab = (sub: LaborLawSubTab) => {
@@ -468,63 +453,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
         )}
-
-        {/* 4. Tra cứu, đăng ký SOP nhân sự */}
-        <div>
-          <button
-            type="button"
-            onClick={() => onTabChange('sop')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-              activeTab === 'sop'
-                ? 'bg-[#1a73e8] text-white shadow-sm'
-                : 'text-slate-700 hover:bg-slate-100'
-            }`}
-            title={t('sidebar.sop')}
-          >
-            <ClipboardList className={`w-5 h-5 shrink-0 ${activeTab === 'sop' ? 'text-teal-300' : 'text-indigo-600'}`} />
-            {!sidebarCollapsed && <span className="truncate">{t('sidebar.sop')}</span>}
-          </button>
-
-          {!sidebarCollapsed && activeTab === 'sop' && (
-            <div className="pl-4 pt-1.5 space-y-1 animate-fade-in border-l-2 border-blue-100 ml-4 my-1">
-              <button
-                type="button"
-                onClick={() => handleSelectSopSubTab('tra_cuu_sop')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                  sopSubTab === 'tra_cuu_sop'
-                    ? 'bg-blue-50 text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <BookOpen className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">{t('sidebar.sop.lookup')}</span>
-                </div>
-                <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] rounded-full font-bold shrink-0">
-                  {sopCounts.sop_list}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectSopSubTab('dang_ky_sop')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                  sopSubTab === 'dang_ky_sop'
-                    ? 'bg-blue-50 text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <FilePlus2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="truncate">{t('sidebar.sop.register')}</span>
-                </div>
-                <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[10px] rounded-full font-bold shrink-0">
-                  {sopCounts.sop_registrations}
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
 
         {/* 5. Tra cứu Luật lao động, Nội quy lao động */}
         <div>

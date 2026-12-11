@@ -35,7 +35,7 @@ import {
   Cloud
 } from 'lucide-react';
 
-export type AppTab = 'upload' | 'records' | 'health' | 'benefits' | 'sop' | 'labor_law' | 'exit_interview' | 'training' | 'organization' | 'salary' | 'users';
+export type AppTab = 'upload' | 'records' | 'health' | 'benefits' | 'labor_law' | 'exit_interview' | 'training' | 'organization' | 'salary' | 'users';
 
 interface HeaderProps {
   currentUser: UserProfile;

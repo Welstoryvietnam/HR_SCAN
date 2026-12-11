@@ -12,7 +12,6 @@ import {
   IntakeFormDraft,
   KhoiNode,
   RecruitmentBenefitSubTab,
-  HrSopSubTab,
   LaborLawSubTab
 } from './types';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from './data/organizationHierarchy';
@@ -28,7 +27,6 @@ import { TieuChuanLuongManager } from './components/TieuChuanLuongManager';
 import { OrganizationHierarchyManager } from './components/OrganizationHierarchyManager';
 import { HealthCheckStandardsManager, HealthSubTab } from './components/HealthCheckStandardsManager';
 import { RecruitmentBenefitsManager, BenefitCounts } from './components/RecruitmentBenefitsManager';
-import { HrSopManager, SopCounts } from './components/HrSopManager';
 import { LaborLawManager, LaborLawCounts } from './components/LaborLawManager';
 import { ExitInterviewManager } from './components/ExitInterviewManager';
 
@@ -92,21 +90,6 @@ export default function App() {
       thuong_gioi_thieu: countKey('hr_benefits_v1_thuong_gioi_thieu'),
       nguoi_cu_quay_lai: countKey('hr_benefits_v1_nguoi_cu_quay_lai'),
       ho_tro_nha_tro: countKey('hr_benefits_v1_ho_tro_nha_tro'),
-    };
-  });
-  const [sopSubTab, setSopSubTab] = useState<HrSopSubTab>('tra_cuu_sop');
-  const [sopCounts, setSopCounts] = useState<SopCounts>(() => {
-    const countKey = (k: string, fallback: number) => {
-      try {
-        const arr = JSON.parse(localStorage.getItem(k) || 'null');
-        return Array.isArray(arr) ? arr.length : fallback;
-      } catch {
-        return fallback;
-      }
-    };
-    return {
-      sop_list: countKey('hr_knowledge_v1_sop_list', 6),
-      sop_registrations: countKey('hr_knowledge_v1_sop_registrations', 2),
     };
   });
   const [laborLawSubTab, setLaborLawSubTab] = useState<LaborLawSubTab>('luat_lao_dong');
@@ -660,15 +643,14 @@ export default function App() {
           setActiveTab('health');
         }
       } else if (isTraining) {
-        if (activeTab !== 'training' && activeTab !== 'labor_law' && activeTab !== 'sop') {
+        if (activeTab !== 'training' && activeTab !== 'labor_law') {
           setActiveTab('training');
         }
       } else if (isTimekeeping) {
         if (
           activeTab !== 'records' &&
           activeTab !== 'exit_interview' &&
-          activeTab !== 'labor_law' &&
-          activeTab !== 'sop'
+          activeTab !== 'labor_law'
         ) {
           setActiveTab('records');
         }
@@ -999,9 +981,6 @@ export default function App() {
           benefitsSubTab={benefitsSubTab}
           onBenefitsSubTabChange={setBenefitsSubTab}
           benefitCounts={benefitCounts}
-          sopSubTab={sopSubTab}
-          onSopSubTabChange={setSopSubTab}
-          sopCounts={sopCounts}
           laborLawSubTab={laborLawSubTab}
           onLaborLawSubTabChange={setLaborLawSubTab}
           laborLawCounts={laborLawCounts}
@@ -1314,18 +1293,6 @@ export default function App() {
               activeSubTab={benefitsSubTab}
               onSubTabChange={setBenefitsSubTab}
               onCountsChange={setBenefitCounts}
-            />
-          </div>
-        )}
-
-        {/* Tab Tra cứu & Đăng ký SOP nhân sự */}
-        {activeTab === 'sop' && (
-          <div className="animate-fade-in">
-            <HrSopManager
-              currentUser={currentUser}
-              activeSubTab={sopSubTab}
-              onSubTabChange={setSopSubTab}
-              onCountsChange={setSopCounts}
             />
           </div>
         )}

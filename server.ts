@@ -33,8 +33,6 @@ import {
   type HealthCheckItemKey,
 } from "./src/data/healthCheckStandards.js";
 import {
-  DEFAULT_HR_SOP_LIST,
-  DEFAULT_HR_SOP_REGISTRATIONS,
   DEFAULT_LABOR_LAW_ITEMS,
   DEFAULT_INTERNAL_REGULATION_ITEMS,
 } from "./src/data/hrKnowledgeDefaults.js";
@@ -3730,26 +3728,20 @@ app.delete("/api/benefits/:type/:id", (req, res) => {
 });
 
 // ==========================================
-// 2C. MODULE TRA CỨU & ĐĂNG KÝ SOP NHÂN SỰ + LUẬT LAO ĐỘNG & NỘI QUY LAO ĐỘNG
+// 2C. MODULE LUẬT LAO ĐỘNG & NỘI QUY LAO ĐỘNG
 // ==========================================
 const HR_KNOWLEDGE_DATA_FILE = path.join(process.cwd(), "data", "hr-sop-and-law.json");
 
 type HrKnowledgeTypeKey =
-  | "sop_list"
-  | "sop_registrations"
   | "luat_lao_dong"
   | "noi_quy_lao_dong";
 
 const VALID_HR_KNOWLEDGE_TYPES: HrKnowledgeTypeKey[] = [
-  "sop_list",
-  "sop_registrations",
   "luat_lao_dong",
   "noi_quy_lao_dong",
 ];
 
 interface HrKnowledgeStoreData {
-  sop_list: any[];
-  sop_registrations: any[];
   luat_lao_dong: any[];
   noi_quy_lao_dong: any[];
 }
@@ -3767,10 +3759,6 @@ function loadHrKnowledgeFromDisk(): HrKnowledgeStoreData {
       const raw = fs.readFileSync(HR_KNOWLEDGE_DATA_FILE, "utf-8");
       const parsed = JSON.parse(raw);
       return {
-        sop_list: mergeMissingDefaults(parsed?.sop_list, DEFAULT_HR_SOP_LIST),
-        sop_registrations: Array.isArray(parsed?.sop_registrations)
-          ? parsed.sop_registrations
-          : [...DEFAULT_HR_SOP_REGISTRATIONS],
         luat_lao_dong: mergeMissingDefaults(parsed?.luat_lao_dong, DEFAULT_LABOR_LAW_ITEMS),
         noi_quy_lao_dong: mergeMissingDefaults(parsed?.noi_quy_lao_dong, DEFAULT_INTERNAL_REGULATION_ITEMS),
       };
@@ -3779,8 +3767,6 @@ function loadHrKnowledgeFromDisk(): HrKnowledgeStoreData {
     console.warn("Could not load hr-sop-and-law.json:", err);
   }
   return {
-    sop_list: [...DEFAULT_HR_SOP_LIST],
-    sop_registrations: [...DEFAULT_HR_SOP_REGISTRATIONS],
     luat_lao_dong: [...DEFAULT_LABOR_LAW_ITEMS],
     noi_quy_lao_dong: [...DEFAULT_INTERNAL_REGULATION_ITEMS],
   };
@@ -3805,8 +3791,6 @@ app.get("/api/hr-knowledge/all", (_req, res) => {
     success: true,
     data: hrKnowledgeStore,
     counts: {
-      sop_list: hrKnowledgeStore.sop_list.length,
-      sop_registrations: hrKnowledgeStore.sop_registrations.length,
       luat_lao_dong: hrKnowledgeStore.luat_lao_dong.length,
       noi_quy_lao_dong: hrKnowledgeStore.noi_quy_lao_dong.length,
     },

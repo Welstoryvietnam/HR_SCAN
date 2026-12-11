@@ -532,65 +532,6 @@ export interface HousingSupportRecord {
 }
 
 // ==========================================
-// MODULE: TRA CỨU & ĐĂNG KÝ SOP NHÂN SỰ
-// ==========================================
-export type HrSopSubTab = 'tra_cuu_sop' | 'dang_ky_sop';
-
-export type HrSopCategory =
-  | 'tuyen_dung'
-  | 'cnb_luong_thuong'
-  | 'dao_tao_hoi_nhap'
-  | 'quan_he_lao_dong'
-  | 'y_te_an_toan'
-  | 'hanh_chinh_nhan_su';
-
-export type HrSopStatus = 'dang_ap_dung' | 'dang_ra_soat' | 'het_hieu_luc';
-
-export interface HrSopItem {
-  id: string;
-  maSop: string;
-  tenSop: string;
-  phienBan: string;
-  nhomNghiepVu: HrSopCategory;
-  boPhanBanHanh: string;
-  doiTuongApDung: string;
-  ngayHieuLuc: string;
-  ngayRaSoatTiepTheo?: string;
-  mucDich: string;
-  noiDungTomTat: string;
-  cacBuocThucHien: string; // Multi-line steps
-  bieuMauDinhKem?: string;
-  trangThai: HrSopStatus;
-  nguoiBienSoan: string;
-  nguoiPheDuyet: string;
-  ghiChu?: string;
-  capNhatLuc?: string;
-}
-
-export type SopRegistrationType = 'ban_hanh_moi' | 'sua_doi' | 'huy_bo';
-export type SopRegistrationStatus = 'cho_duyet' | 'dang_tham_dinh' | 'da_phe_duyet' | 'tu_choi';
-export type SopPriorityLevel = 'binh_thuong' | 'gap' | 'khan_cap';
-
-export interface HrSopRegistrationItem {
-  id: string;
-  maYeuCau: string;
-  loaiDeXuat: SopRegistrationType;
-  maSopLienQuan?: string;
-  tenSopDeXuat: string;
-  nhomNghiepVu: HrSopCategory;
-  donViDeXuat: string;
-  nguoiDeXuat: string;
-  ngayDeXuat: string;
-  ngayMongMuonApDung: string;
-  mucDoUuTien: SopPriorityLevel;
-  lyDoDeXuat: string;
-  noiDungDeXuat: string;
-  trangThai: SopRegistrationStatus;
-  nguoiDuyet?: string;
-  phanHoiDuyet?: string;
-  capNhatLuc?: string;
-}
-
 // ==========================================
 // MODULE: TRA CỨU LUẬT LAO ĐỘNG & NỘI QUY LAO ĐỘNG
 // ==========================================
