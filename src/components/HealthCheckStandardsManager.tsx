@@ -1140,6 +1140,22 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     createEmptySlot(2),
   ]);
   const [isBatchRegistering, setIsBatchRegistering] = useState(false);
+  const [aiVisionAvailable, setAiVisionAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void safeFetchJson<{ success: boolean; data?: { aiVisionAvailable?: boolean } }>(
+      '/api/ocr/capabilities'
+    ).then((res) => {
+      if (!active) return;
+      if (res.ok && res.data?.success) {
+        setAiVisionAvailable(Boolean(res.data.data?.aiVisionAvailable));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const normalizeDateForInput = (val?: string): string => {
     if (!val) return '2000-01-01';
@@ -1348,6 +1364,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       const today = new Date().toISOString().slice(0, 10);
 
       const newRegs: RecruitmentHealthRegItem[] = [];
+      let failedCount = 0;
       for (let i = 0; i < filledSlots.length; i++) {
         const slot = filledSlots[i];
         const idxInList = recruitmentUploadSlots.findIndex((s) => s.id === slot.id);
@@ -1355,6 +1372,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           slot.ocrDone && slot.extracted
             ? slot.extracted
             : await runSlotOcrExtraction(slot.id, slot.files, Math.max(0, idxInList));
+
+        if (!extracted.hoVaTen && !extracted.soCCCD) {
+          failedCount += 1;
+          continue;
+        }
 
         newRegs.push({
           id: 'reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -1380,8 +1402,25 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         });
       }
 
-      setDraftRecruitmentRegs((prev) => [...newRegs, ...prev]);
-      showToast('success', `Đã trích xuất & đưa ${newRegs.length} ứng viên vào bảng Bước 1! Kiểm tra thông tin và nhấn "Gửi đăng ký" để chuyển sang Bước 2.`);
+      if (newRegs.length > 0) {
+        setDraftRecruitmentRegs((prev) => [...newRegs, ...prev]);
+      }
+      if (failedCount > 0 && newRegs.length === 0) {
+        showToast(
+          'error',
+          `Không thể nhận diện CCCD cho ${failedCount} ứng viên. Vui lòng kiểm tra ảnh chụp rõ nét hoặc cấu hình GEMINI_API_KEY.`
+        );
+      } else if (failedCount > 0) {
+        showToast(
+          'error',
+          `Đã đưa ${newRegs.length} ứng viên vào bảng; còn ${failedCount} ô ảnh chưa đọc được CCCD (giữ nguyên để thử lại).`
+        );
+      } else {
+        showToast(
+          'success',
+          `Đã trích xuất & đưa ${newRegs.length} ứng viên vào bảng Bước 1! Kiểm tra thông tin và nhấn "Gửi đăng ký" để chuyển sang Bước 2.`
+        );
+      }
       setRecruitmentUploadSlots([createEmptySlot(1), createEmptySlot(2)]);
     } finally {
       setIsBatchRegistering(false);
@@ -3308,6 +3347,16 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               </button>
             )}
           </div>
+
+          {/* Cảnh báo nếu máy chủ chưa cấu hình GEMINI_API_KEY */}
+          {aiVisionAvailable === false && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+              <span className="font-bold">Lưu ý OCR:</span>
+              <span>
+                Máy chủ hiện chưa cấu hình <code className="font-mono font-bold">GEMINI_API_KEY</code> nên hệ thống đang dùng OCR cục bộ (Tesseract). Với ảnh CCCD chụp bằng điện thoại bị nghiêng hoặc có hoa văn nền, nên bổ sung <code className="font-mono font-bold">GEMINI_API_KEY</code> vào tệp <code className="font-mono">.env</code> để AI Vision đọc chính xác tuyệt đối.
+              </span>
+            </div>
+          )}
 
           {/* Lựa chọn 1: Lấy kết quả từ nhóm Zalo */}
           {registrationInputMode === 'zalo' && (

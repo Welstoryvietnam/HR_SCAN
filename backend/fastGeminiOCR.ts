@@ -228,31 +228,49 @@ export async function extractEmployeeWithGeminiVision(
     }Thực hiện kiểm tra chéo (Cross-check) thông tin giữa CCCD, VNeID, Xác nhận cư trú và CV; cảnh báo nếu có mâu thuẫn vào "canh_bao_sai_lech". Không tự suy đoán thông tin mờ/thiếu: đưa vào "thongTinChuaRo" và "cauHoiLamRo". Lấy học vấn (hocVan, tenTruong, nganhHoc, namHoc), emailCaNhan, SĐT từ CV nếu có. Với VNeID, đọc mục "Thông tin cư trú" -> "Thông tin chủ hộ thường trú" vào hoTenChuHo, quanHeChuHo, chuHoInfo và lập thanhVienHoGiaDinh đúng quy tắc: nếu chủ hộ là đương sự thì giữ đương sự làm Chủ hộ; nếu khác thì bao gồm cả chủ hộ thường trú và đương sự.`,
   });
 
-  // Call gemini-4-hydrogen with ThinkingLevel.LOW for fast, accurate multimodal extraction
+  // Try configured model first, then fall back to stable Gemini Flash models
   let response: any;
-  const geminiModel = process.env.GEMINI_OCR_MODEL || 'gemini-4-hydrogen';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      response = await ai.models.generateContent({
-        model: geminiModel,
-        contents: {
-          parts,
-        },
-        config: {
+  const candidateModels = [...new Set([
+    process.env.GEMINI_OCR_MODEL?.trim(),
+    'gemini-4-hydrogen',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+  ].filter(Boolean) as string[])];
+
+  let lastError: any;
+  for (const geminiModel of candidateModels) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const config: Record<string, any> = {
           systemInstruction: FAST_SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           maxOutputTokens: 4096,
           responseMimeType: 'application/json',
-        },
-      });
-      break;
-    } catch (err: any) {
-      if (attempt === 0 && (err?.status === 503 || err?.status === 429 || String(err?.message).includes('high demand'))) {
-        await new Promise((r) => setTimeout(r, 600));
-        continue;
+        };
+        if (geminiModel.includes('hydrogen') || geminiModel.includes('2.5')) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        }
+        response = await ai.models.generateContent({
+          model: geminiModel,
+          contents: { parts },
+          config,
+        });
+        lastError = null;
+        break;
+      } catch (err: any) {
+        lastError = err;
+        const msg = String(err?.message || '');
+        const isTransient = err?.status === 503 || err?.status === 429 || msg.includes('high demand');
+        if (attempt === 0 && isTransient) {
+          await new Promise((r) => setTimeout(r, 600));
+          continue;
+        }
+        break;
       }
-      throw err;
     }
+    if (response) break;
+  }
+  if (!response && lastError) {
+    throw lastError;
   }
 
   let rawText = response?.text?.trim() || '{}';

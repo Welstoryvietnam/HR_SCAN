@@ -153,11 +153,14 @@ function identityNumbers(text:string,card:boolean) {
   if(card) {
     const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
     for(let i=0;i<lines.length;i++) {
-      // Recover a missing number label only next to the cardholder's name.
+      // Recover a missing number label only next to the cardholder's name or So/No header.
       // Do not substitute O/I with digits or consume phone/old CMND numbers.
       const previous=fold(lines[i-1] || '');
       const unrelated=/\b(?:cmnd|cmt|dien thoai|mobile|phone|thue bao|ma ho so|ma tai lieu)\b/.test(previous);
-      if(!unrelated && /^\d{12}$/.test(lines[i]) && lines.slice(i+1,i+4).some(line=>new RegExp(`^(?:${labels.hoVaTen})\\b`).test(fold(line)))) values.push(lines[i]);
+      const compactDigits=lines[i].replace(/[\s.-]+/g,'');
+      const hasHeaderCue=/\b(?:so|no\.?|can cuoc|cccd)\b/.test(previous);
+      const hasNameNext=lines.slice(i+1,i+4).some(line=>new RegExp(`^(?:${labels.hoVaTen})\\b`).test(fold(line)));
+      if(!unrelated && /^\d{12}$/.test(compactDigits) && (hasNameNext || hasHeaderCue)) values.push(compactDigits);
     }
   }
   return values;
