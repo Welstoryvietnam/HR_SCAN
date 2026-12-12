@@ -35,3 +35,61 @@ test('parseOCRProfile nhận diện số CCCD 12 số có khoảng trắng từ 
   assert.equal(result.ngayHetHanCCCD, '24/09/2036');
   assert.equal(result.nguyenQuan, 'Xã Hoằng Lộc, Huyện Hoằng Hóa, Tỉnh Thanh Hóa');
 });
+
+test('parseOCRProfile lấy Nơi đăng ký khai sinh ở mặt sau thẻ CĂN CƯỚC làm nguyenQuan', () => {
+  const result = parseOCRProfile([
+    {
+      id: 'doc-cancuoc-front',
+      docType: 'cccd_truoc',
+      fileName: 'cancuoc_front.jpg',
+      pages: [
+        {
+          page: 1,
+          confidence: 90,
+          lines: [],
+          text: [
+            'CĂN CƯỚC',
+            'IDENTITY CARD',
+            'Số định danh cá nhân / Personal identification number:',
+            '019307011237',
+            'Họ, chữ đệm và tên khai sinh / Full name:',
+            'NÔNG THỊ QUYÊN',
+            'Ngày, tháng, năm sinh / Date of birth: 22/08/2007',
+            'Giới tính / Sex: Nữ',
+            'Quốc tịch / Nationality: Việt Nam',
+          ].join('\n'),
+        },
+      ],
+    },
+    {
+      id: 'doc-cancuoc-back',
+      docType: 'cccd_sau',
+      fileName: 'cancuoc_back.jpg',
+      pages: [
+        {
+          page: 1,
+          confidence: 88,
+          lines: [],
+          text: [
+            'Nơi cư trú / Place of residence: Xóm Hòa Lâm',
+            'Tân Thành, Thái Nguyên',
+            'Nơi đăng ký khai sinh / Place of birth:',
+            'Tân Thành, Thái Nguyên',
+            'Ngày, tháng, năm cấp / Date of issue:',
+            '08/07/2025',
+            'Ngày, tháng, năm hết hạn / Date of expiry:',
+            '22/08/2032',
+            'BỘ CÔNG AN / MINISTRY OF PUBLIC SECURITY',
+          ].join('\n'),
+        },
+      ],
+    },
+  ]);
+
+  assert.equal(result.hoVaTen, 'NÔNG THỊ QUYÊN');
+  assert.equal(result.soCCCD, '019307011237');
+  assert.equal(result.ngaySinh, '22/08/2007');
+  assert.equal(result.ngayCap, '08/07/2025');
+  assert.equal(result.ngayHetHanCCCD, '22/08/2032');
+  assert.equal(result.nguyenQuan, 'Tân Thành, Thái Nguyên');
+});

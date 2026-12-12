@@ -12,9 +12,9 @@ const birthLabel='ngay,?\\s*thang,?\\s*(?:nam|adm|narn)\\s*sinh|ngay sinh|date o
 const labels={
   hoVaTen:nameLabel,ngaySinh:birthLabel,
   soCCCD:'so dinh danh ca nhan|so can cuoc(?: cong dan)?|so cccd|personal identification number|so(?=\\s*[:/])',
-  gioiTinh:'gioi tinh|sex|gender',ngayCap:'ngay cap(?: can cuoc(?: cong dan)?(?: gan nhat)?)?|date of issue',ngayHetHanCCCD:'ngay het han|co gia tri den|date of expiry',
-  noiCap:'noi cap|co quan cap|place of issue',queQuan:'que quan|place of origin',
-  diaChiThuongTru:'dia chi thuong tru|noi thuong tru|thuong tru|place of residence',
+  gioiTinh:'gioi tinh|sex|gender',ngayCap:'ngay,?\\s*thang,?\\s*nam\\s*cap|ngay cap(?: can cuoc(?: cong dan)?(?: gan nhat)?)?|date of issue',ngayHetHanCCCD:'ngay,?\\s*thang,?\\s*nam\\s*het\\s*han|ngay het han|co gia tri den|date of expiry',
+  noiCap:'noi cap|co quan cap|place of issue',queQuan:'que quan(?:\\s*/\\s*place of origin)?|place of origin',noiDangKyKhaiSinh:'noi dang ky khai sinh(?:\\s*/\\s*place of birth)?|place of birth',
+  diaChiThuongTru:'dia chi thuong tru|noi thuong tru|noi cu tru|thuong tru|place of residence',
   tinhTrangHonNhan:'tinh trang hon nhan|hon nhan',soDienThoai:'so thue bao di dong|so dien thoai|dien thoai|di dong|phone|mobile',
   emailCaNhan:'dia chi thu dien tu|email ca nhan|email|e-mail',quanHeVoiChuHo:'moi quan he voi chu ho|quan he voi chu ho|quan he chu ho',
   hoTenChuHo:'ho,?\\s*chu\\s*dem\\s*va\\s*ten\\s*chu\\s*ho|ho va ten chu ho|ho ten chu ho|ten chu ho',
@@ -45,7 +45,7 @@ function labeled(text:string,pattern:string,maxLines=1,address=false,isName=fals
     for(let next=index+1;next<lines.length && values.length<maxLines;next++) {
       const line=lines[next];
       // Skip bilingual label-only continuations printed on identity cards.
-      if(/^(?:\/?\s*|\(\s*)(full\s*name|ful\s*name|fl\s*name|date of birth|sex|nationality|place of origin|place of residence|date of expiry)[\s/:：.-]*\)?$/i.test(line)) continue;
+      if(/^(?:\/?\s*|\(\s*)(full\s*name|ful\s*name|fl\s*name|date of birth|sex|nationality|place of origin|place of residence|place of birth|date of issue|date of expiry)[\s/:：.-]*\)?$/i.test(line)) continue;
       if(anyLabel.test(fold(line))) break;
       if(isName && values.length>=1) {
         const foldedLine=fold(line);
@@ -186,7 +186,7 @@ function mobileNumbers(text:string) {
 }
 function source(doc:OCRDocument,text:string) {
   if(doc.docType==='vneid_cu_tru' || /vneid|thong tin cu tru|quan he voi chu ho|ho gia dinh/.test(fold(text))) return 'vneid';
-  if(doc.docType?.startsWith('cccd') || /can cuoc|identity card|personal identification/.test(fold(text))) return 'cccd';
+  if(doc.docType?.startsWith('cccd') || /can cuoc|identity card|personal identification|noi dang ky khai sinh|bo cong an|ministry of public security|idvnm/.test(fold(text))) return 'cccd';
   return 'other';
 }
 function extractVneidHeadInfo(text:string):{hoTenChuHo:string;quanHeChuHo:string;chuHoInfo?:Partial<ThanhVienHoGiaDinh>} {
@@ -268,12 +268,14 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
   const finalThuongTru = formatPermanentAddressExport(first(residence) || first(identity.flatMap(text=>addresses(text,labels.diaChiThuongTru))));
   const finalCap = readDate('ngayCap');
   const finalNoiCap = read('noiCap').replace(/^\s*(?:CỤC\s+TRƯỞNG|Cục\s+trưởng)\s+/iu, '').replace(/\s+/g, ' ').trim();
-  const cccdFrontTexts = docs
+  const cccdTexts = docs
     .filter((doc) => doc.kind === 'cccd')
     .map((doc) => doc.text);
-  const cccdFrontOrigin = first(cccdFrontTexts.flatMap((text) => addresses(text, labels.queQuan, 2)));
+  const cccdFrontOrigin = first(cccdTexts.flatMap((text) => addresses(text, labels.queQuan, 2)));
+  const canCuocBackBirthPlace = first(cccdTexts.flatMap((text) => addresses(text, labels.noiDangKyKhaiSinh, 2)));
+  const finalNguyenQuan = cccdFrontOrigin || canCuocBackBirthPlace;
   const cccdFrontExpiry = first(
-    cccdFrontTexts.flatMap((text) => labeled(text, labels.ngayHetHanCCCD)).map((value) =>
+    cccdTexts.flatMap((text) => labeled(text, labels.ngayHetHanCCCD)).map((value) =>
       /^khong thoi han[.\s]*$/.test(fold(value)) ? 'Không thời hạn' : date(value)
     )
   );
@@ -306,8 +308,8 @@ export function parseOCRProfile(documents:OCRDocument[],options:{allowIncomplete
     ngayCap: finalCap, ngayCapCCCD: finalCap,
     ngayHetHanCCCD: cccdFrontExpiry || readDate('ngayHetHanCCCD'),
     noiCap: finalNoiCap, noiCapCCCD: finalNoiCap,
-    nguyenQuan: cccdFrontOrigin,
-    queQuan:first(vneidOrigin) || cccdFrontOrigin || first(identity.flatMap(text=>addresses(text,labels.queQuan,2))),
+    nguyenQuan: finalNguyenQuan,
+    queQuan:first(vneidOrigin) || finalNguyenQuan || first(identity.flatMap(text=>addresses(text,labels.queQuan,2))),
     diaChiThuongTru: finalThuongTru, noiThuongTru: finalThuongTru, diaChiTamTru: finalThuongTru,
     ...(residence.length ? {nguonDiaChi:'VNeID' as const} : docs.some(doc=>doc.kind==='cccd') ? {nguonDiaChi:'CCCD' as const} : {}),
     tinhTrangHonNhan:read('tinhTrangHonNhan'),danToc:finalDanToc,tonGiao:finalTonGiao,soDienThoai:phones.length===1 ? phones[0] : '',

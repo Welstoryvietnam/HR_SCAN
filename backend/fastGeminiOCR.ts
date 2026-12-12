@@ -38,12 +38,15 @@ const FAST_SYSTEM_INSTRUCTION = `Bạn là chuyên gia số hóa hồ sơ nhân 
 3. Trường thông tin nhân viên:
    - hoVaTen / hoTen: Lấy chữ IN HOA trên mặt trước CCCD ("Họ và tên" / "Full name") hoặc VNeID ("Họ, chữ đệm và tên"). Tên nhân viên thường in cỡ chữ RẤT LỚN và NỔI BẬT. Nếu tên ngắt thành 2 dòng (ví dụ "NGUYỄN VĂN" ở dòng 1 và "AN" ở dòng 2), hãy ghép lại đầy đủ thành "NGUYỄN VĂN AN". KHÔNG ĐƯỢC bỏ qua tên in chữ hoa nổi bật.
    - soCCCD: Chuỗi 12 số CCCD / VNeID liền mạch. Không dùng CMND 9 số làm tiêu chuẩn chính.
-   - nguyenQuan: CHỈ lấy mục "Quê quán" trên mặt trước CCCD (nếu ảnh chỉ là VNeID thì để ""). KHÔNG lấy từ VNeID.
-   - queQuan: Lấy trên VNeID ("Quê quán" sau sáp nhập) hoặc CCCD nếu không có VNeID. TUYỆT ĐỐI dừng lại trước các trường kế tiếp bên dưới/bên cạnh như "Trạng thái công dân", "Còn sống", "Nhóm máu", "Dân tộc", "Tôn giáo" — không bao giờ gộp "Trạng thái công dân Còn sống" vào queQuan hoặc diaChiThuongTru.
-   - diaChiThuongTru / noiThuongTru: Lấy trên VNeID với tiêu đề bắt đầu là "Nơi thường trú" (hoặc Xác nhận cư trú / CCCD), không gộp nhãn kế tiếp.
+   - nguyenQuan: Áp dụng đúng quy tắc theo loại thẻ nhận diện được:
+     * Nếu ảnh là "CĂN CƯỚC CÔNG DÂN": lấy trường "Quê quán / Place of origin" ở MẶT TRƯỚC thẻ Căn cước công dân.
+     * Nếu ảnh là "CĂN CƯỚC" (mẫu thẻ mới 2024 không có dòng Quê quán ở mặt trước): lấy trường "Nơi đăng ký khai sinh / Place of birth" ở MẶT SAU thẻ Căn cước.
+     * TUYỆT ĐỐI KHÔNG lấy nguyenQuan từ VNeID (nếu chỉ có ảnh VNeID thì để "").
+   - queQuan: Lấy trên VNeID ("Quê quán" sau sáp nhập) hoặc CCCD/Căn cước nếu không có VNeID. TUYỆT ĐỐI dừng lại trước các trường kế tiếp bên dưới/bên cạnh như "Trạng thái công dân", "Còn sống", "Nhóm máu", "Dân tộc", "Tôn giáo" — không bao giờ gộp "Trạng thái công dân Còn sống" vào queQuan hoặc diaChiThuongTru.
+   - diaChiThuongTru / noiThuongTru: Lấy trên VNeID với tiêu đề bắt đầu là "Nơi thường trú" (hoặc Xác nhận cư trú / "Nơi thường trú" mặt trước CCCD / "Nơi cư trú" mặt sau Căn cước), không gộp nhãn kế tiếp.
    - diaChiTamTru: Mặc định theo Nơi thường trú nếu không ghi riêng.
-   - ngayCap / ngayCapCCCD: Lấy trên VNeID ("Ngày cấp căn cước công dân gần nhất") hoặc mặt sau/mặt trước CCCD, định dạng DD/MM/YYYY.
-   - ngayHetHanCCCD: Ưu tiên lấy trên MẶT TRƯỚC CCCD ("Có giá trị đến" / "Date of expiry"), sau đó mới xét mặt sau hoặc VNeID, định dạng DD/MM/YYYY hoặc "Không thời hạn".
+   - ngayCap / ngayCapCCCD: Lấy trên VNeID ("Ngày cấp căn cước công dân gần nhất") hoặc mặt sau CCCD / mặt sau thẻ Căn cước ("Ngày, tháng, năm cấp"), định dạng DD/MM/YYYY.
+   - ngayHetHanCCCD: Ưu tiên lấy trên MẶT TRƯỚC CCCD ("Có giá trị đến" / "Date of expiry") hoặc MẶT SAU thẻ Căn cước ("Ngày, tháng, năm hết hạn" / "Date of expiry"), sau đó mới xét mặt sau CCCD cũ hoặc VNeID, định dạng DD/MM/YYYY hoặc "Không thời hạn".
    - noiCap / noiCapCCCD: Nếu có chữ "CỤC TRƯỞNG" ở đầu (VD: "CỤC TRƯỞNG CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI") thì BỎ chữ "CỤC TRƯỞNG" -> chỉ giữ "CỤC CẢNH SÁT QUẢN LÝ HÀNH CHÍNH VỀ TRẬT TỰ XÃ HỘI".
    - danToc: Lấy trực tiếp từ mục "Dân tộc" trên Căn cước điện tử VNeID (hoặc giấy tờ có ghi rõ nếu không có VNeID). Nếu không hiển thị rõ -> để "", TUYỆT ĐỐI không tự mặc định là "Kinh".
    - tonGiao: Lấy trực tiếp từ mục "Tôn giáo" trên VNeID / giấy tờ nếu có. Nếu không hiển thị rõ -> để "", TUYỆT ĐỐI không tự mặc định là "Không".
@@ -355,10 +358,12 @@ export async function extractEmployeeWithGeminiVision(
     hasVneidContext,
   });
 
-  const hasCccdFront = documents.some((doc) => doc.docType === 'cccd_truoc');
+  const hasCccdDoc = documents.some(
+    (doc) => doc.docType === 'cccd_truoc' || doc.docType === 'cccd_sau' || !doc.docType
+  );
   const cleanNoiCap = normalizeNoiCap((parsed.noiCap || parsed.noiCapCCCD || '').toString());
   const cleanNoiCapCCCD = normalizeNoiCap((parsed.noiCapCCCD || parsed.noiCap || '').toString());
-  const cleanNguyenQuan = hasCccdFront
+  const cleanNguyenQuan = hasCccdDoc
     ? stripVneidTrailingLabels((parsed.nguyenQuan || '').toString().trim())
     : '';
 

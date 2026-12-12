@@ -1477,16 +1477,16 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
   };
 
   const handleCccdUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     setIsOcrScanning(true);
-    showToast('success', 'Đang quét ảnh CCCD bằng AI Gemini & OCR...');
+    showToast('success', `Đang quét ${files.length} ảnh CCCD / Căn cước bằng AI Gemini & OCR...`);
     try {
-      const optimized = await optimizeImageFile(file, 'cccd_truoc');
+      const optimizedDocs = await Promise.all(files.map((f) => optimizeImageFile(f, 'cccd_truoc')));
       const group: EmployeeDocumentGroup = {
         id: 'modal-cccd',
         label: 'Đăng ký KSK tuyển dụng CCCD',
-        documents: [optimized],
+        documents: optimizedDocs,
       };
       const reply = await extractOCRGroup(
         group,
@@ -7634,7 +7634,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1a73e8] hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer shrink-0 transition">
                 <FileText className="w-4 h-4" />
                 <span>{isOcrScanning ? 'Đang quét OCR...' : 'Chọn ảnh CCCD'}</span>
-                <input type="file" accept="image/*" onChange={handleCccdUpload} className="hidden" disabled={isOcrScanning} />
+                <input type="file" accept="image/*" multiple onChange={handleCccdUpload} className="hidden" disabled={isOcrScanning} />
               </label>
             </div>
 
