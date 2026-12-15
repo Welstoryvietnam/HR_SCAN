@@ -73,6 +73,7 @@ interface ExtractedFormProps {
   organizationHierarchy?: KhoiNode[];
   intakeInfo?: EmployeeIntakeInfo;
   onIntakeInfoChange?: (updates: Partial<EmployeeIntakeInfo>) => void;
+  draftBar?: React.ReactNode;
 }
 
 // Hàm format tiền tệ an toàn tuyệt đối chống crash unhandled TypeError
@@ -104,6 +105,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
   organizationHierarchy = DEFAULT_ORGANIZATION_HIERARCHY,
   intakeInfo = {},
   onIntakeInfoChange,
+  draftBar,
 }) => {
   // Cơ cấu tổ chức động do Admin cấu hình (hoặc mặc định)
   const orgHierarchy = organizationHierarchy && organizationHierarchy.length > 0 ? organizationHierarchy : DEFAULT_ORGANIZATION_HIERARCHY;
@@ -1578,7 +1580,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
             </div>
 
             {/* Điều hướng Bước 2 */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200">
+            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => {
@@ -1591,26 +1593,29 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                 <span>Trở lại bước 1</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const unassigned = step2Employees.find(
-                    (e) => !e.chucVu?.trim() || !e.congViecDuKien?.trim() || !e.ngayVaoLam?.trim() || !e.tinhTrangHoSo?.trim() || !e.diaChiTamTru?.trim()
-                  );
-                  if (unassigned) {
-                    setValidationError(
-                      `Vui lòng nhập đầy đủ các trường bắt buộc (Ngày vào làm, Tình trạng hồ sơ, Địa chỉ tạm trú, Công việc, Chức vụ) cho nhân sự "${unassigned.hoVaTen || 'trong danh sách'}".`
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 w-full sm:w-auto">
+                {draftBar}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const unassigned = step2Employees.find(
+                      (e) => !e.chucVu?.trim() || !e.congViecDuKien?.trim() || !e.ngayVaoLam?.trim() || !e.tinhTrangHoSo?.trim() || !e.diaChiTamTru?.trim()
                     );
-                    return;
-                  }
-                  setValidationError(null);
-                  handleSelectStep(3);
-                }}
-                className="w-full sm:w-auto px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-              >
-                <span>Lưu và sang Bước 3</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+                    if (unassigned) {
+                      setValidationError(
+                        `Vui lòng nhập đầy đủ các trường bắt buộc (Ngày vào làm, Tình trạng hồ sơ, Địa chỉ tạm trú, Công việc, Chức vụ) cho nhân sự "${unassigned.hoVaTen || 'trong danh sách'}".`
+                      );
+                      return;
+                    }
+                    setValidationError(null);
+                    handleSelectStep(3);
+                  }}
+                  className="w-full sm:w-auto px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  <span>Lưu và sang Bước 3</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1651,26 +1656,27 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
 
             {/* Điều hướng & Nút Lưu Dữ Liệu + Xuất File Excel */}
             <div className="pt-3 border-t border-slate-200 flex flex-col lg:flex-row items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleSelectStep(2)}
-                  className="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2.5 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
                   <span>Trở lại bước 2</span>
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+              <div className="flex flex-wrap items-center justify-end gap-2 w-full lg:w-auto">
+                {draftBar}
                 <button
                   type="button"
                   onClick={handleExportBienDongNhanSu}
                   disabled={isExportingExcel}
-                  className="w-full sm:w-auto px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-md transition flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
                   title="Xuất file mẫu biến động nhân sự chuẩn 44 cột theo quy định sáp nhập & VNeID"
                 >
-                  <Download className="w-4 h-4 text-white" />
+                  <Download className="w-4 h-4 text-white shrink-0" />
                   <span>
                     {isExportingExcel
                       ? 'Đang tạo File Excel...'
@@ -1684,29 +1690,29 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
                   disabled={isExportingHousehold}
                   aria-label="Xuất phụ lục hộ gia đình"
                   aria-describedby="household-export-template-note"
-                  className="w-full sm:w-auto px-5 py-3 bg-white hover:bg-indigo-50 text-indigo-800 border-2 border-indigo-300 rounded-xl text-xs sm:text-sm font-bold flex flex-wrap items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-indigo-50 text-indigo-800 border-2 border-indigo-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
                 >
-                  <Users className="w-4 h-4" />
+                  <Users className="w-4 h-4 shrink-0" />
                   <span>{isExportingHousehold ? 'Đang tạo phụ lục...' : 'Xuất phụ lục hộ gia đình'}</span>
                 </button>
 
                 <button
                   type="submit"
                   disabled={isSaving || isSavedSuccess}
-                  className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
                 >
                   {isSaving ? (
                     <span>Đang lưu hồ sơ...</span>
                   ) : (
                     <>
-                      <FileCheck2 className="w-4 h-4" />
+                      <FileCheck2 className="w-4 h-4 shrink-0" />
                       <span>
                         Lưu vào hệ thống
                       </span>
                     </>
                   )}
                 </button>
-                 {missingHouseholds > 0 && <p className="w-full text-xs text-amber-700">{missingHouseholds} nhân viên chưa có dữ liệu hộ gia đình; sheet tương ứng chỉ có mẫu trống.</p>}
+                 {missingHouseholds > 0 && <p className="w-full text-right text-xs text-amber-700">{missingHouseholds} nhân viên chưa có dữ liệu hộ gia đình; sheet tương ứng chỉ có mẫu trống.</p>}
               </div>
             </div>
           </div>

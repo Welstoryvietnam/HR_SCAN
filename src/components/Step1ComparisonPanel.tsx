@@ -539,8 +539,9 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
-            <div className="sm:col-span-2 xl:col-span-1">
+          {/* Hàng 1: Họ và tên, Ngày sinh, Giới tính, Dân tộc, Tình trạng hôn nhân */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <div>
               {renderFieldLabel('Họ và tên', 'hoVaTen', true, ['họ tên', 'họ và tên'], activeForm.hoVaTen)}
               <input
                 type="text"
@@ -574,6 +575,35 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               </select>
             </div>
 
+            <div>
+              {renderFieldLabel('Dân tộc', 'danToc', false, ['dân tộc'], activeForm.danToc)}
+              <input
+                type="text"
+                value={activeForm.danToc}
+                onChange={(e) => onUpdateForm({ danToc: e.target.value })}
+                placeholder="VD: Kinh"
+                className={inputClass(isFieldFlagged(['dân tộc'], activeForm.danToc))}
+              />
+            </div>
+
+            <div>
+              {renderFieldLabel('Tình trạng hôn nhân', 'tinhTrangHonNhan', false, [], activeForm.tinhTrangHonNhan)}
+              <select
+                value={activeForm.tinhTrangHonNhan}
+                onChange={(e) => onUpdateForm({ tinhTrangHonNhan: e.target.value })}
+                className={inputClass(false)}
+              >
+                <option value="">Chưa xác định</option>
+                <option value="Độc thân">Độc thân</option>
+                <option value="Chưa kết hôn">Chưa kết hôn</option>
+                <option value="Đã kết hôn">Đã kết hôn</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Hàng 2: Số CCCD, Ngày cấp, Ngày hết hạn, Số điện thoại, Email cá nhân */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <div>
               {renderFieldLabel('Số CCCD (12 số)', 'soCCCD', true, ['cccd', 'định danh'], activeForm.soCCCD)}
               <input
@@ -609,28 +639,6 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               />
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-2">
-              {renderFieldLabel('Nơi cấp CCCD', 'noiCap', true, ['nơi cấp'], activeForm.noiCap)}
-              <input
-                type="text"
-                value={activeForm.noiCap}
-                onChange={(e) => onUpdateForm({ noiCap: e.target.value })}
-                placeholder="Cục Cảnh sát QLHC về TTXH"
-                className={inputClass(isFieldFlagged(['nơi cấp'], activeForm.noiCap))}
-              />
-            </div>
-
-            <div>
-              {renderFieldLabel('Dân tộc', 'danToc', false, ['dân tộc'], activeForm.danToc)}
-              <input
-                type="text"
-                value={activeForm.danToc}
-                onChange={(e) => onUpdateForm({ danToc: e.target.value })}
-                placeholder="VD: Kinh"
-                className={inputClass(isFieldFlagged(['dân tộc'], activeForm.danToc))}
-              />
-            </div>
-
             <div>
               {renderFieldLabel('Số điện thoại', 'soDienThoai', false, ['điện thoại', 'sđt'], activeForm.soDienThoai)}
               <input
@@ -652,24 +660,21 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
                 className={inputClass(false)}
               />
             </div>
-
-            <div>
-              {renderFieldLabel('Tình trạng hôn nhân', 'tinhTrangHonNhan', false, [], activeForm.tinhTrangHonNhan)}
-              <select
-                value={activeForm.tinhTrangHonNhan}
-                onChange={(e) => onUpdateForm({ tinhTrangHonNhan: e.target.value })}
-                className={inputClass(false)}
-              >
-                <option value="">Chưa xác định</option>
-                <option value="Độc thân">Độc thân</option>
-                <option value="Chưa kết hôn">Chưa kết hôn</option>
-                <option value="Đã kết hôn">Đã kết hôn</option>
-                <option value="Khác">Khác</option>
-              </select>
-            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          {/* Hàng 3: Nơi cấp CCCD, Nguyên quán (CCCD Bước 1 KSK), Quê quán (sau sáp nhập), Địa chỉ thường trú */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              {renderFieldLabel('Nơi cấp CCCD', 'noiCap', true, ['nơi cấp'], activeForm.noiCap)}
+              <textarea
+                rows={2}
+                value={activeForm.noiCap}
+                onChange={(e) => onUpdateForm({ noiCap: e.target.value })}
+                placeholder="Cục Cảnh sát QLHC về TTXH"
+                className={inputClass(isFieldFlagged(['nơi cấp'], activeForm.noiCap))}
+              />
+            </div>
+
             <div>
               {renderFieldLabel('Nguyên quán (theo CCCD Bước 1 KSK)', 'nguyenQuan', false, ['nguyên quán'], activeForm.nguyenQuan)}
               <textarea
@@ -809,7 +814,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-[#1a73e8]" />
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                3. Thành viên hộ gia đình ({activeForm.thanhVienHoGiaDinh.length})
+                3. Thành viên hộ gia đình
               </h4>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -824,11 +829,7 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             </div>
           </div>
 
-          {activeForm.thanhVienHoGiaDinh.length === 0 ? (
-            <p className="text-xs text-slate-500 py-2 leading-relaxed">
-              Chưa có dữ liệu thành viên hộ gia đình. Tải ảnh VNeID cư trú để hệ thống tự trích xuất mục <strong>Thông tin cư trú → Thông tin chủ hộ thường trú</strong> (tự đưa đương sự với vai trò Chủ hộ nếu trùng, hoặc đưa cả Chủ hộ thường trú và đương sự nếu khác nhau), hoặc nhấn &ldquo;Thêm thành viên&rdquo; để nhập tay.
-            </p>
-          ) : (
+          {activeForm.thanhVienHoGiaDinh.length > 0 && (
             <>
               {/* Hiển thị dạng thẻ đầy đủ mọi trường trên màn hình nhỏ / vừa để không bị khuất cột */}
               <div className="xl:hidden space-y-3">

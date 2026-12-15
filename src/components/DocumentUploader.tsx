@@ -61,6 +61,7 @@ interface DocumentUploaderProps {
   existingRecords?: NhanSuRecord[];
   transferredCandidate?: RecruitmentHealthRegItem | null;
   onClearTransferredCandidate?: () => void;
+  draftBar?: React.ReactNode;
 }
 
 const isCompletedStep2HealthCheck = (reg: RecruitmentHealthRegItem): boolean => {
@@ -186,6 +187,7 @@ export function DocumentUploader({
   onBusyChange,
   transferredCandidate,
   onClearTransferredCandidate,
+  draftBar,
 }: DocumentUploaderProps) {
   const [busy, setBusy] = useState(false);
   const [scanningGroupIds, setScanningGroupIds] = useState<Record<string, boolean>>({});
@@ -1527,6 +1529,7 @@ export function DocumentUploader({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+            {draftBar}
             <button
               type="button"
               onClick={() => updateFormById(activeGroup.id, createInitialStep1FormState())}

@@ -1782,6 +1782,9 @@ app.post('/api/integrations/zalo/health-check/inbox', async (req, res) => {
     const hoVaTen = String(body.hoVaTen || '').trim();
     const soCCCD = String(body.soCCCD || '').trim();
     const ngaySinh = String(body.ngaySinh || '').trim();
+    const ngayCap = String(body.ngayCap || body.ngayCapCCCD || '').trim();
+    const ngayHetHanCCCD = String(body.ngayHetHanCCCD || body.hanCCCD || body.ngayHetHan || '').trim();
+    const nguyenQuan = String(body.nguyenQuan || body.queQuan || body.noiDangKyKhaiSinh || '').trim();
     const gioiTinh = String(body.gioiTinh || '').trim();
     const phong = String(body.phong || '').trim();
     const ngayHenKham = String(body.ngayHenKham || '').trim();
@@ -1814,6 +1817,9 @@ app.post('/api/integrations/zalo/health-check/inbox', async (req, res) => {
       hoVaTen,
       soCCCD,
       ngaySinh,
+      ngayCap,
+      ngayHetHanCCCD,
+      nguyenQuan,
       gioiTinh,
       khoi,
       ban,

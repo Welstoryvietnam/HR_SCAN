@@ -409,6 +409,9 @@ export interface RecruitmentPolicyItem {
   thoiHan: string;
   thoiGianApDung: string;
   dieuKienChiTiet?: string;
+  viTriApDung?: string[]; // Danh sách "CongViec::ChucVu" tích chọn từ Tiêu chuẩn lương
+  khuVucBepApDung?: string[]; // Danh sách Bếp/Phòng tích chọn từ Cơ cấu tổ chức tiêu chuẩn
+  mucHoTroThangMacDinh?: number; // Mức hỗ trợ/tháng mặc định (VD: 500000 hoặc 1000000)
   trangThai: 'dang_ap_dung' | 'tam_dung' | 'het_hieu_luc';
   ghiChu?: string;
   nguoiTao?: string;
@@ -455,8 +458,14 @@ export interface ReferralBonusRecord {
   congViec: string;
   chucVu: string;
   ngayVaoLam: string;
-  ngayDuDieuKien: string;
-  mucThuong: number;
+  ngayDuDieuKien: string; // Mốc Đợt 1 (+30 ngày)
+  ngayDuDieuKienDot2?: string; // Mốc Đợt 2 (+60 ngày)
+  mucThuong: number; // Tổng chi 2 bên (mặc định 2.000.000 đ = 1tr Người GT + 1tr NVM)
+  mucThuongDot1?: number; // Đợt 1 sau 30 ngày (mặc định 500.000đ/bên = 1.000.000đ/cặp)
+  mucThuongDot2?: number; // Đợt 2 sau 60 ngày (mặc định 500.000đ/bên = 1.000.000đ/cặp)
+  trangThaiDot1?: BenefitApprovalStatus;
+  trangThaiDot2?: BenefitApprovalStatus;
+  lyDoKhongApDung?: string;
   kyChiTra: string;
   trangThai: BenefitApprovalStatus;
   ghiChu: string;
@@ -479,13 +488,23 @@ export interface RehireEmployeeRecord {
   khoi: string;
   ban: string;
   phongCu: string;
+  moHinhBepCu?: string; // Coffee Shop / Mini mart / Canteen
   ngayNghiViecCu: string;
   lyDoNghiCu: string;
   phongMoi: string;
   congViec: string;
   chucVu: string;
   ngayQuayLai: string;
+  ngayMoc30?: string;
+  ngayMoc60?: string;
+  ngayMoc90?: string;
+  ngayMoc120?: string;
   mucHoTro: number;
+  mucThuongDot1?: number;
+  mucThuongDot2?: number;
+  mucThuongDot3?: number;
+  mucThuongDot4?: number;
+  lyDoKhongApDung?: string;
   danhGiaTruocDay: 'tot' | 'binh_thuong' | 'can_luu_y';
   trangThai: BenefitApprovalStatus;
   ghiChu: string;
@@ -516,6 +535,9 @@ export interface HousingSupportRecord {
   loaiHoTro: 'tien_mat' | 'ky_tuc_xa' | 'ho_tro_thue_ngoai';
   mucHoTroThang: number;
   soThangHoTro: number;
+  khoangCachKm?: number;
+  dangThueTro?: boolean;
+  lyDoKhongApDung?: string;
   tongHoTro: number;
   tuNgay: string;
   denNgay: string;

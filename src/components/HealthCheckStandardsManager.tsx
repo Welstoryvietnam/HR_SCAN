@@ -90,6 +90,8 @@ import {
   BarChart3,
   UserCheck,
   Lock,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 export interface HealthcareProviderItem {
@@ -926,6 +928,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     hoVaTen: string;
     soCCCD: string;
     ngaySinh: string;
+    ngayCap?: string;
+    ngayCapCCCD?: string;
+    ngayHetHanCCCD?: string;
+    nguyenQuan?: string;
+    queQuan?: string;
     gioiTinh: string;
     khoi?: string;
     ban?: string;
@@ -1015,11 +1022,21 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     const mapped: RecruitmentHealthRegItem[] = chosen.map((it, idx) => {
       const room = String(it.phong || '').trim();
       const org = room ? lookupOrgHierarchyForRoom(room, orgTree) : null;
+      const rawCap = String(it.ngayCap || it.ngayCapCCCD || '').trim();
+      const rawHetHan = String(it.ngayHetHanCCCD || '').trim();
+      const rawNguyenQuan = String(it.nguyenQuan || it.queQuan || '').trim();
       return {
         id: `reg-zalo-${Date.now()}-${idx}`,
         hoVaTen: String(it.hoVaTen || '').trim(),
         soCCCD: String(it.soCCCD || '').trim(),
         ngaySinh: toIsoDateFromDmy(it.ngaySinh),
+        ngayCap: rawCap ? formatDateDDMMYYYY(rawCap) : '',
+        ngayHetHanCCCD: !rawHetHan
+          ? ''
+          : /^không\s*thời\s*hạn$/i.test(rawHetHan)
+          ? 'Không thời hạn'
+          : formatDateDDMMYYYY(rawHetHan),
+        nguyenQuan: rawNguyenQuan,
         gioiTinh: String(it.gioiTinh || 'Nam').trim() || 'Nam',
         khoi: String(it.khoi || org?.khoi || '').trim(),
         ban: String(it.ban || org?.ban || '').trim(),
@@ -1030,6 +1047,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
         ngayDangKyKham: toIsoDateFromDmy(it.ngayDangKyKham) || todayIso,
         ngayHenKham: toIsoDateFromDmy(it.ngayHenKham) || todayIso,
         nguoiDangKy: String(it.nguoiDangKy || currentUser?.name || currentUser?.email || 'Zalo Bot').trim(),
+        nguoiDangKyEmail: currentUser?.email,
         ghiChu: String(it.ghiChu || 'Lấy từ nhóm Zalo Bot').trim(),
       };
     });
@@ -1140,6 +1158,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     createEmptySlot(2),
   ]);
   const [isBatchRegistering, setIsBatchRegistering] = useState(false);
+  const [activeMobileUploadSlotId, setActiveMobileUploadSlotId] = useState<string>('');
+  const [expandedMobileRegIds, setExpandedMobileRegIds] = useState<Record<string, boolean>>({});
+  const toggleMobileRegExpanded = (id: string) => {
+    setExpandedMobileRegIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
   const [aiVisionAvailable, setAiVisionAvailable] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -3332,7 +3355,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               }`}
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>2. Upload ảnh CCCD trực tiếp (Hiện tại)</span>
+              <span>Upload ảnh CCCD trực tiếp</span>
             </button>
             {isAdmin && (
               <button
@@ -3364,10 +3387,10 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                 <div>
                   <h3 className="text-sm font-bold text-slate-100">
-                    Bước 1 (Zalo): Lấy Hồ Sơ CCCD Từ Nhóm Zalo Bot
+                    Bước 1 (Zalo): Lấy Đăng ký Từ Nhóm Zalo
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Kiểm tra danh sách Bot đã đọc từ nhóm Zalo, chọn hồ sơ và đưa vào bảng đăng ký bên dưới. Nếu thiếu người, chuyển sang Lựa chọn 2 để upload bổ sung.
+                    Chọn hồ sơ và đưa vào bảng đăng ký bên dưới.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -3394,7 +3417,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
               {zaloInboxItems.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/50 py-8 px-4 text-center text-xs text-slate-400">
-                  Chưa có hồ sơ KSK mới nào từ nhóm Zalo. Nhân viên chỉ cần gửi ảnh CCCD kèm lệnh <span className="text-amber-300 font-semibold">/ksk Tên bếp Ngày khám</span> cho Bot HR Welstory, sau đó bấm <span className="text-sky-300 font-semibold">Làm mới từ Zalo</span>.
+                  Chưa có hồ sơ KSK mới nào từ nhóm Zalo.
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-slate-800">
@@ -3415,6 +3438,9 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                         <th className="px-3 py-2">Họ và tên</th>
                         <th className="px-3 py-2">Số CCCD</th>
                         <th className="px-3 py-2">Ngày sinh</th>
+                        <th className="px-3 py-2">Ngày cấp CCCD</th>
+                        <th className="px-3 py-2">Ngày hết hạn CCCD</th>
+                        <th className="px-3 py-2">Quê quán (theo CCCD)</th>
                         <th className="px-3 py-2">Giới tính</th>
                         <th className="px-3 py-2">Người gửi</th>
                         <th className="px-3 py-2 w-10"></th>
@@ -3442,7 +3468,12 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                             <td className="px-3 py-2 font-semibold text-sky-300">{item.phong || '-'}</td>
                             <td className="px-3 py-2 font-semibold text-slate-100">{item.hoVaTen || '-'}</td>
                             <td className="px-3 py-2 font-mono text-emerald-300">{item.soCCCD || '-'}</td>
-                            <td className="px-3 py-2">{item.ngaySinh || '-'}</td>
+                            <td className="px-3 py-2 font-mono">{formatDateDDMMYYYY(item.ngaySinh) || '-'}</td>
+                            <td className="px-3 py-2 font-mono">{formatDateDDMMYYYY(item.ngayCap || item.ngayCapCCCD) || '-'}</td>
+                            <td className="px-3 py-2 font-mono">{formatDateDDMMYYYY(item.ngayHetHanCCCD) || '-'}</td>
+                            <td className="px-3 py-2 text-slate-200 max-w-[200px] truncate" title={item.nguyenQuan || item.queQuan || ''}>
+                              {item.nguyenQuan || item.queQuan || '-'}
+                            </td>
                             <td className="px-3 py-2">{item.gioiTinh || '-'}</td>
                             <td className="px-3 py-2 text-slate-300">{item.nguoiDangKy || '-'}</td>
                             <td className="px-3 py-2 text-right">
@@ -3469,13 +3500,13 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           {registrationInputMode === 'upload' && (
           <div className="bg-[#0f172a] rounded-2xl border border-slate-800 p-4 sm:p-5 text-slate-100 shadow-xl space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-              <div>
+              <div className="flex flex-wrap items-baseline gap-2">
                 <h3 className="text-sm font-bold text-slate-100">
                   Bước 1: Tải Lên Ảnh CCCD
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Mỗi nhân viên mới 1 ô tải ảnh riêng biệt
-                </p>
+                <span className="text-[11px] text-slate-400">
+                  • Mỗi nhân viên 1 ô
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
@@ -3502,8 +3533,134 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               </div>
             </div>
 
+            {/* Mobile: Gọn 1 khung chụp/tải ảnh + chip chuyển nhanh từng nhân viên */}
+            <div className="md:hidden space-y-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {recruitmentUploadSlots.map((slot, index) => {
+                  const isActive =
+                    (activeMobileUploadSlotId &&
+                      recruitmentUploadSlots.some((s) => s.id === activeMobileUploadSlotId)
+                      ? activeMobileUploadSlotId
+                      : recruitmentUploadSlots[0]?.id) === slot.id;
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      onClick={() => setActiveMobileUploadSlotId(slot.id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 border transition cursor-pointer ${
+                        isActive
+                          ? 'bg-blue-600 text-white border-blue-500 shadow-xs'
+                          : 'bg-slate-800/80 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      <span>NV #{index + 1}</span>
+                      {slot.files.length > 0 && (
+                        <span className="px-1.5 py-0.2 rounded bg-black/25 text-[10px]">
+                          {slot.files.length}
+                        </span>
+                      )}
+                      {slot.ocrDone && <CheckCircle2 className="w-3 h-3 text-emerald-300" />}
+                      {slot.ocrError && <AlertTriangle className="w-3 h-3 text-rose-300" />}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={handleAddRecruitmentSlot}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-blue-300 text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Thêm</span>
+                </button>
+              </div>
+
+              {(() => {
+                const activeSlotIndex = Math.max(
+                  0,
+                  recruitmentUploadSlots.findIndex(
+                    (s) => s.id === activeMobileUploadSlotId
+                  )
+                );
+                const activeSlot = recruitmentUploadSlots[activeSlotIndex];
+                if (!activeSlot) return null;
+                return (
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-300 font-bold text-[11px] shrink-0">
+                          NV #{activeSlotIndex + 1}
+                        </span>
+                        {activeSlot.scanning ? (
+                          <span className="text-[11px] text-amber-300 truncate">Đang đọc AI &amp; OCR...</span>
+                        ) : activeSlot.ocrDone ? (
+                          <span className="text-[11px] text-emerald-400 font-semibold truncate">
+                            {activeSlot.extracted?.hoVaTen || 'Đã đọc xong'}
+                          </span>
+                        ) : activeSlot.ocrError ? (
+                          <span className="text-[11px] text-rose-400 truncate">{activeSlot.ocrError}</span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 truncate">
+                            {activeSlot.files.length > 0
+                              ? `Đã tải ${activeSlot.files.length} ảnh`
+                              : 'Chụp hoặc chọn ảnh CCCD'}
+                          </span>
+                        )}
+                      </div>
+                      {recruitmentUploadSlots.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRecruitmentSlot(activeSlot.id)}
+                          className="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer"
+                          title="Xóa ô nhân viên này"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor={`slot-camera-${activeSlot.id}`}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold cursor-pointer border border-slate-700"
+                      >
+                        <Camera className="w-4 h-4 text-sky-400" />
+                        <span>Chụp ảnh</span>
+                      </label>
+                      <label
+                        htmlFor={`slot-file-${activeSlot.id}`}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>Chọn tệp</span>
+                      </label>
+                    </div>
+
+                    {activeSlot.files.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeSlot.files.map((f, fIdx) => (
+                          <span
+                            key={f.id}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200 border border-slate-700"
+                          >
+                            <span>Ảnh {fIdx + 1}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSlotFile(activeSlot.id, f.id)}
+                              className="text-slate-400 hover:text-rose-400"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
             <div
-              className={`grid gap-3 ${
+              className={`hidden md:grid gap-3 ${
                 recruitmentUploadSlots.length === 1
                   ? 'grid-cols-1'
                   : recruitmentUploadSlots.length === 2
@@ -3665,14 +3822,11 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
           {/* BOTTOM: Bảng thông tin đăng ký khám sức khỏe tuyển dụng (Chỉnh sửa trực tiếp trên bảng, chỉ hiển thị Phòng) */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 md:sticky md:top-2 md:z-20 md:bg-white/95 md:backdrop-blur md:pt-1">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Bảng Thông Tin Đăng Ký Khám Sức Khỏe Tuyển Dụng ({draftRecruitmentRegs.length} hồ sơ chờ gửi)
+                  Danh Sách Đăng Ký Khám Sức Khỏe Tuyển Dụng ({draftRecruitmentRegs.length} hồ sơ chờ gửi)
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Điền thông tin &quot;Phòng&quot;, ngày khám dự kiến, Công việc, Chức vụ
-                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {step1DraftSavedAt && (
@@ -3684,6 +3838,35 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       second: '2-digit',
                     })}
                   </span>
+                )}
+                {draftRecruitmentRegs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allExpanded = draftRecruitmentRegs.every((reg, idx) =>
+                        expandedMobileRegIds[reg.id] !== undefined
+                          ? expandedMobileRegIds[reg.id]
+                          : draftRecruitmentRegs.length <= 2 || idx === 0
+                      );
+                      const nextMap: Record<string, boolean> = {};
+                      draftRecruitmentRegs.forEach((reg) => {
+                        nextMap[reg.id] = !allExpanded;
+                      });
+                      setExpandedMobileRegIds(nextMap);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                    <span>
+                      {draftRecruitmentRegs.every((reg, idx) =>
+                        expandedMobileRegIds[reg.id] !== undefined
+                          ? expandedMobileRegIds[reg.id]
+                          : draftRecruitmentRegs.length <= 2 || idx === 0
+                      )
+                        ? 'Thu gọn tất cả'
+                        : 'Mở tất cả'}
+                    </span>
+                  </button>
                 )}
                 <button
                   type="button"
@@ -3715,41 +3898,113 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                    <th className="p-2.5 text-center w-10">STT</th>
-                    <th className="p-2.5 min-w-[140px]">Phòng</th>
-                    <th className="p-2.5 min-w-[160px]">Họ và tên</th>
-                    <th className="p-2.5 min-w-[140px]">Căn cước công dân</th>
-                    <th className="p-2.5 min-w-[125px]">Ngày cấp CCCD</th>
-                    <th className="p-2.5 min-w-[135px]">Ngày hết hạn CCCD</th>
-                    <th className="p-2.5 min-w-[190px]">Quê quán (theo CCCD)</th>
-                    <th className="p-2.5 min-w-[130px]">Công việc</th>
-                    <th className="p-2.5 min-w-[130px]">Chức vụ</th>
-                    <th className="p-2.5 text-center min-w-[130px]">Ngày dự kiến khám</th>
-                    <th className="p-2.5 text-center min-w-[130px]">Ngày đăng ký</th>
-                    <th className="p-2.5 min-w-[170px]">Nhà cung cấp khám</th>
-                    <th className="p-2.5 min-w-[140px]">Nhân viên phụ trách</th>
-                    <th className="p-2.5 text-center w-24">Xóa</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {draftRecruitmentRegs.length === 0 ? (
-                    <tr>
-                      <td colSpan={14} className="p-8 text-center text-slate-500">
-                        Chưa có ứng viên nào trong danh sách chờ gửi. Nhấn &quot;Quét AI &amp; Đưa vào bảng&quot; hoặc &quot;Thêm dòng nhập tay&quot; để nhập thông tin đăng ký.
-                      </td>
-                    </tr>
-                  ) : (
-                    draftRecruitmentRegs.map((reg, idx) => {
-                      const jobObj = DEFAULT_JOB_POSITIONS.find((j) => j.name === reg.congViec);
-                      const chucVuOptions = jobObj?.chucVus || [];
-                      return (
-                        <tr key={reg.id} className="hover:bg-slate-50/80 transition align-top">
-                          <td className="p-2.5 text-center font-bold text-slate-600 pt-3.5">{idx + 1}</td>
-                          <td className="p-2 min-w-[175px]">
+            {/* Unified Responsive Card Stack (0 cuộn ngang cho cả Web & Mobile) */}
+            <div className="space-y-3 pb-20 md:pb-2">
+              {draftRecruitmentRegs.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                  Chưa có ứng viên nào trong danh sách chờ gửi. Nhấn &quot;Quét AI &amp; Đưa vào bảng&quot; hoặc &quot;Thêm dòng nhập tay&quot; để nhập thông tin đăng ký.
+                </div>
+              ) : (
+                draftRecruitmentRegs.map((reg, idx) => {
+                  const isExpanded =
+                    expandedMobileRegIds[reg.id] !== undefined
+                      ? expandedMobileRegIds[reg.id]
+                      : draftRecruitmentRegs.length <= 2 || idx === 0;
+                  const jobObj = DEFAULT_JOB_POSITIONS.find((j) => j.name === reg.congViec);
+                  const chucVuOptions = jobObj?.chucVus || [];
+                  const isMissingPhong = !reg.phong?.trim();
+                  const isReady = Boolean(reg.phong?.trim() && reg.hoVaTen?.trim() && reg.soCCCD?.trim());
+                  return (
+                    <div
+                      key={reg.id}
+                      className={`rounded-xl border bg-white shadow-2xs overflow-hidden transition ${
+                        isMissingPhong ? 'border-amber-300/90' : 'border-slate-200'
+                      }`}
+                    >
+                      <div
+                        onClick={() => toggleMobileRegExpanded(reg.id)}
+                        className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50/90 border-b border-slate-100 cursor-pointer hover:bg-slate-100/80 transition"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-xs md:text-sm font-bold text-slate-900 truncate">
+                              {reg.hoVaTen || 'Chưa có họ tên'}
+                            </span>
+                            {reg.phong ? (
+                              <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-semibold">
+                                {reg.phong}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold">
+                                Chưa chọn Phòng/Bếp
+                              </span>
+                            )}
+                            {isReady && (
+                              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Đủ thông tin cơ bản</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate mt-1">
+                            CCCD: {reg.soCCCD || 'Chưa có'} • Khám dự kiến: {formatDateDDMMYYYY(reg.ngayHenKham) || '---'} • {reg.congViec || '---'} ({reg.chucVu || '---'}) • {reg.nhaCungCap || 'Chưa có NCC'}
+                          </div>
+                        </div>
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {confirmDeleteRegId === reg.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteReg(reg.id)}
+                                className="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                Xóa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteRegId(null)}
+                                className="px-2.5 py-1 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                              >
+                                Hủy
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteRegId(reg.id)}
+                              className="p-1.5 rounded text-rose-500 hover:bg-rose-50 cursor-pointer"
+                              title="Xóa dòng này"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleMobileRegExpanded(reg.id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-600 hover:bg-slate-200/80 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <span className="hidden md:inline">{isExpanded ? 'Thu gọn' : 'Mở rộng'}</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="p-3.5 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+                          <div className="col-span-2 lg:col-span-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Phòng / Bếp *
+                            </label>
                             <OrgRoomAutocomplete
                               value={reg.phong}
                               options={allPhongs}
@@ -3779,8 +4034,12 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               }}
                               className="px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-semibold text-slate-900 outline-none"
                             />
-                          </td>
-                          <td className="p-2">
+                          </div>
+
+                          <div className="col-span-2 lg:col-span-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Họ và tên
+                            </label>
                             <input
                               type="text"
                               value={reg.hoVaTen}
@@ -3788,44 +4047,12 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               placeholder="Họ và tên ứng viên..."
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-semibold text-slate-900 outline-none"
                             />
-                          </td>
-                          <td className="p-2">
-                            <input
-                              type="text"
-                              value={reg.soCCCD}
-                              onChange={(e) => handleInlineUpdateReg(reg.id, { soCCCD: e.target.value })}
-                              placeholder="Số CCCD (12 số)..."
-                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-slate-50 font-mono text-xs text-slate-700 outline-none"
-                            />
-                          </td>
-                          <td className="p-2">
-                            <input
-                              type="text"
-                              value={reg.ngayCap || ''}
-                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayCap: e.target.value })}
-                              placeholder="dd/mm/yyyy"
-                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-xs text-slate-700 outline-none"
-                            />
-                          </td>
-                          <td className="p-2">
-                            <input
-                              type="text"
-                              value={reg.ngayHetHanCCCD || ''}
-                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayHetHanCCCD: e.target.value })}
-                              placeholder="dd/mm/yyyy / Không thời hạn"
-                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-xs text-slate-700 outline-none"
-                            />
-                          </td>
-                          <td className="p-2">
-                            <input
-                              type="text"
-                              value={reg.nguyenQuan || ''}
-                              onChange={(e) => handleInlineUpdateReg(reg.id, { nguyenQuan: e.target.value })}
-                              placeholder="Quê quán mặt trước CCCD..."
-                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white text-xs text-slate-700 outline-none"
-                            />
-                          </td>
-                          <td className="p-2">
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Công việc
+                            </label>
                             <select
                               value={reg.congViec}
                               onChange={(e) => {
@@ -3836,7 +4063,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                                   chucVu: found?.chucVus[0] || reg.chucVu,
                                 });
                               }}
-                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-medium text-blue-800 outline-none"
+                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-blue-800 outline-none"
                             >
                               {!jobObj && reg.congViec && <option value={reg.congViec}>{reg.congViec}</option>}
                               {DEFAULT_JOB_POSITIONS.map((j) => (
@@ -3845,12 +4072,16 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                                 </option>
                               ))}
                             </select>
-                          </td>
-                          <td className="p-2">
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Chức vụ
+                            </label>
                             <select
                               value={reg.chucVu}
                               onChange={(e) => handleInlineUpdateReg(reg.id, { chucVu: e.target.value })}
-                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white text-slate-800 outline-none"
+                              className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none"
                             >
                               {!chucVuOptions.includes(reg.chucVu) && reg.chucVu && (
                                 <option value={reg.chucVu}>{reg.chucVu}</option>
@@ -3861,22 +4092,86 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                                 </option>
                               ))}
                             </select>
-                          </td>
-                          <td className="p-2 min-w-[135px]">
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Số CCCD
+                            </label>
+                            <input
+                              type="text"
+                              value={reg.soCCCD}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { soCCCD: e.target.value })}
+                              placeholder="12 số CCCD"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-slate-50 font-mono text-xs text-slate-700 outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Ngày cấp CCCD
+                            </label>
+                            <input
+                              type="text"
+                              value={reg.ngayCap || ''}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayCap: e.target.value })}
+                              placeholder="dd/mm/yyyy"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-xs text-slate-700 outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Ngày hết hạn
+                            </label>
+                            <input
+                              type="text"
+                              value={reg.ngayHetHanCCCD || ''}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { ngayHetHanCCCD: e.target.value })}
+                              placeholder="dd/mm/yyyy"
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-xs text-slate-700 outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Ngày dự kiến khám
+                            </label>
                             <DateInputDDMMYYYY
                               value={reg.ngayHenKham || ''}
                               onChange={(val) => handleInlineUpdateReg(reg.id, { ngayHenKham: val })}
                               className="px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-slate-800 outline-none"
                             />
-                          </td>
-                          <td className="p-2 min-w-[135px]">
+                          </div>
+
+                          <div className="col-span-2 lg:col-span-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Ngày đăng ký
+                            </label>
                             <DateInputDDMMYYYY
                               value={reg.ngayDangKyKham || ''}
                               onChange={(val) => handleInlineUpdateReg(reg.id, { ngayDangKyKham: val })}
                               className="px-2 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-mono text-slate-700 outline-none"
                             />
-                          </td>
-                          <td className="p-2">
+                          </div>
+
+                          <div className="col-span-2 lg:col-span-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Quê quán (theo CCCD)
+                            </label>
+                            <input
+                              type="text"
+                              value={reg.nguyenQuan || ''}
+                              onChange={(e) => handleInlineUpdateReg(reg.id, { nguyenQuan: e.target.value })}
+                              placeholder="Quê quán mặt trước CCCD / Nơi ĐKKS..."
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white text-xs text-slate-700 outline-none"
+                            />
+                          </div>
+
+                          <div className="col-span-2 lg:col-span-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Nhà cung cấp khám
+                            </label>
                             <input
                               type="text"
                               list="recruitment-providers-list"
@@ -3885,59 +4180,76 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                               placeholder="Nhà cung cấp khám..."
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white font-medium text-teal-800 outline-none"
                             />
-                          </td>
-                          <td className="p-2">
+                          </div>
+
+                          <div className="col-span-2 lg:col-span-1">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              Nhân viên phụ trách
+                            </label>
                             <input
                               type="text"
                               value={reg.nguoiDangKy}
                               onChange={(e) => handleInlineUpdateReg(reg.id, { nguoiDangKy: e.target.value })}
-                              placeholder="Nhân viên phụ trách..."
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-[#1a73e8] bg-white text-slate-700 outline-none"
                             />
-                          </td>
-                          <td className="p-2 text-center pt-2.5">
-                            <div className="inline-flex items-center gap-1.5">
-                              {confirmDeleteRegId === reg.id ? (
-                                <div className="inline-flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteReg(reg.id)}
-                                    className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] cursor-pointer transition"
-                                  >
-                                    Xác nhận xóa
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteRegId(null)}
-                                    className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-[10px] cursor-pointer transition"
-                                  >
-                                    Hủy
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteRegId(reg.id)}
-                                  className="p-1.5 rounded hover:bg-rose-100 text-rose-600 cursor-pointer transition"
-                                  title="Xóa dòng này"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
               <datalist id="recruitment-providers-list">
                 {providers.map((prov) => (
                   <option key={prov.id} value={prov.tenNhaCungCap} />
                 ))}
               </datalist>
             </div>
+          </div>
+
+          {/* Sticky Bottom Action Bar trên Mobile */}
+          <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSaveStep1Draft()}
+              disabled={isSavingStep1Draft}
+              className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-bold disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>{isSavingStep1Draft ? 'Đang lưu...' : 'Lưu tạm'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                registrationInputMode === 'upload'
+                  ? void handleBatchRegisterSlots()
+                  : void handleImportZaloInboxToDrafts()
+              }
+              disabled={
+                registrationInputMode === 'upload'
+                  ? isBatchRegistering || recruitmentUploadSlots.every((s) => s.files.length === 0)
+                  : selectedZaloIds.length === 0
+              }
+              className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {registrationInputMode === 'upload'
+                  ? isBatchRegistering
+                    ? 'Đang quét...'
+                    : `Quét AI (${recruitmentUploadSlots.filter((s) => s.files.length > 0).length})`
+                  : `Đưa Zalo (${selectedZaloIds.length})`}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmitDraftRegs}
+              disabled={draftRecruitmentRegs.length === 0}
+              className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-xl bg-[#1a73e8] text-white text-xs font-bold disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5 shrink-0" />
+              <span>Gửi ({draftRecruitmentRegs.length})</span>
+            </button>
           </div>
         </div>
       )}
@@ -4519,13 +4831,35 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
       {healthSubTab === 'tuyen_dung_theo_doi' && (isAdmin || isMedicalStaff) && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5 animate-fade-in">
-          <div className="border-b border-slate-200 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <h3 className="text-base font-bold text-slate-900">Quản lý KSK tuyển dụng</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleExportTrackingExcel('tong_danh_sach_theo_doi')}
+                disabled={filteredTrackingRegs.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                title="Xuất danh sách theo kết quả lọc hiện tại"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Xuất Excel ({filteredTrackingRegs.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportSummaryExcel()}
+                disabled={filteredTrackingRegs.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-bold transition cursor-pointer"
+                title="Xuất báo cáo tổng hợp 3 sheet (Nhận việc, Không nhận việc, Không đạt)"
+              >
+                <Download className="w-4 h-4 text-[#1a73e8]" />
+                <span>Tổng hợp 3 Sheet</span>
+              </button>
+            </div>
           </div>
 
           {/* Search & Date Range Filters Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div className="lg:col-span-1 relative">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 items-end gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -4541,7 +4875,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <select
                 value={trackingMonth}
                 onChange={(e) => setTrackingMonth(e.target.value)}
-                className="w-2/3 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium"
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium"
               >
                 <option value="ALL">Tất cả các tháng</option>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -4572,7 +4906,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               <select
                 value={trackingStatusFilter}
                 onChange={(e) => setTrackingStatusFilter(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium mt-4"
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium"
               >
                 <option value="ALL">Tất cả kết quả khám</option>
                 <option value="Chờ Khám">Chờ Khám</option>
@@ -4595,7 +4929,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                       | 'KHONG_NHAN_VIEC'
                   )
                 }
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium mt-4"
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none font-medium"
               >
                 <option value="ALL">Tất cả trạng thái Bước 3 / NV mới</option>
                 <option value="CHUA_DAY">Chưa đẩy sang Bước 3</option>
@@ -4605,57 +4939,6 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
               </select>
             </div>
           </div>
-
-          {/* Excel Export Toolbar for Recruitment Outcomes */}
-          {(() => {
-            const countAll = filteredTrackingRegs.length;
-            const countNhanViec = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'da_kham_nhan_viec').length;
-            const countKhongNhanViec = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'da_kham_khong_nhan_viec').length;
-            const countKhongDat = filterRecruitmentRecordsForExport(filteredTrackingRegs, 'khong_dat').length;
-            return (
-              <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                  <FileSpreadsheet className="w-4 h-4 text-[#1a73e8]" />
-                  <span>Xuất danh sách kết quả KSK tuyển dụng (Excel):</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (!val) return;
-                      if (val === 'summary') {
-                        void handleExportSummaryExcel();
-                      } else {
-                        void handleExportTrackingExcel(val as RecruitmentExportKind);
-                      }
-                      e.target.value = '';
-                    }}
-                    defaultValue=""
-                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer focus:border-[#1a73e8]"
-                  >
-                    <option value="" disabled>
-                      -- Chọn danh mục xuất Excel --
-                    </option>
-                    <option value="tong_danh_sach_theo_doi">
-                      Tổng danh sách Theo dõi KSK ({countAll})
-                    </option>
-                    <option value="da_kham_nhan_viec">
-                      Đã khám &amp; Nhận việc ({countNhanViec})
-                    </option>
-                    <option value="da_kham_khong_nhan_viec">
-                      Đã khám - Không nhận việc ({countKhongNhanViec})
-                    </option>
-                    <option value="khong_dat">
-                      KQ khám Không đạt ({countKhongDat})
-                    </option>
-                    <option value="summary">
-                      Xuất tổng hợp (3 Sheet)
-                    </option>
-                  </select>
-                </div>
-              </div>
-            );
-          })()}
 
           {/* Summary Progress Bar */}
           {(() => {
@@ -5126,7 +5409,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
                 </h3>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Danh sách toàn bộ ứng viên đã thực hiện khám sức khỏe từ Bước 2 (bao gồm cả <strong>Đạt</strong> và <strong>Không đạt</strong>). Tích chọn phương án xử lý: <strong>Chuyển nhân viên mới</strong>, <strong>Không nhận việc</strong>, hoặc <strong>Chuyển địa điểm</strong>.
+                Tích chọn phương án xử lý: <strong>Chuyển nhân viên mới</strong>, <strong>Không nhận việc</strong>, hoặc <strong>Chuyển địa điểm</strong>.
               </p>
             </div>
 

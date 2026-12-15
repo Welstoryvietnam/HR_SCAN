@@ -18,6 +18,8 @@ import type {
   RehirePolicyInput,
 } from '../types';
 import {
+  evaluateReferralEligibility,
+  evaluateRehireEligibility,
   getActivePoliciesByCategory,
   matchBestEffectivePolicy,
 } from '../utils/recruitmentPolicyMatcher';
@@ -593,6 +595,34 @@ export const Step2RecruitmentPolicySection: React.FC<Step2RecruitmentPolicySecti
                 </div>
               )}
 
+              {(() => {
+                const selectedPol = activeReferralPolicies.find(
+                  (p) => p.id === (referralDraft.chinhSachId || suggestedReferralPolicy?.id)
+                );
+                const elig = evaluateReferralEligibility({
+                  phongNguoiGioiThieu: referralDraft.phongNguoiGioiThieu,
+                  congViec,
+                  chucVu,
+                  policy: selectedPol,
+                });
+                return (
+                  <div className="space-y-2">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
+                      <strong>Quyền lợi chuẩn 2026:</strong> Mỗi bên (Người giới thiệu &amp; NVM) nhận{' '}
+                      <strong>500,000đ</strong> sau 30 ngày + <strong>500,000đ</strong> sau 60 ngày (Tổng{' '}
+                      <strong>1,000,000đ/người</strong> • <strong>2,000,000đ/cặp</strong>), chuyển khoản kỳ lương hàng tháng.
+                    </div>
+                    {!elig.eligible && (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800 space-y-0.5">
+                        {elig.warnings.map((w, i) => (
+                          <div key={i}>⚠ {w}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
@@ -693,6 +723,34 @@ export const Step2RecruitmentPolicySection: React.FC<Step2RecruitmentPolicySecti
                   />
                 </div>
               </div>
+
+              {(() => {
+                const selectedPol = activeRehirePolicies.find(
+                  (p) => p.id === (rehireDraft.chinhSachId || suggestedRehirePolicy?.id)
+                );
+                const elig = evaluateRehireEligibility({
+                  congViec,
+                  chucVu,
+                  policy: selectedPol,
+                });
+                return (
+                  <div className="space-y-2">
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-950">
+                      <strong>Quyền lợi chuẩn 2026 (Khối trực tiếp — Coffee Shop / Mini mart / Canteen):</strong>{' '}
+                      Tổng <strong>2,000,000đ</strong> chia 4 giai đoạn: <strong>30 ngày (500k)</strong> •{' '}
+                      <strong>60 ngày (500k)</strong> • <strong>90 ngày (500k)</strong> •{' '}
+                      <strong>120 ngày (500k)</strong>. Không áp dụng kèm Thưởng giới thiệu.
+                    </div>
+                    {!elig.eligible && (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800 space-y-0.5">
+                        {elig.warnings.map((w, i) => (
+                          <div key={i}>⚠ {w}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {activeRehirePolicies.length > 0 && (
                 <div>

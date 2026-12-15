@@ -39,7 +39,17 @@ import {
   HousingSupportRecord,
 } from '../types';
 import { safeFetchJson } from '../utils/apiHelper';
-import { matchBestEffectivePolicy } from '../utils/recruitmentPolicyMatcher';
+import { DEFAULT_JOB_POSITIONS } from '../data/jobPositionHierarchy';
+import {
+  STANDARD_REFERRAL_POSITION_KEYS,
+  calculatePolicyPayoutSchedule,
+  evaluateHousingEligibility,
+  evaluateReferralEligibility,
+  evaluateRehireEligibility,
+  makePositionKey,
+  matchBestEffectivePolicy,
+  parseDefaultAmountFromPolicy,
+} from '../utils/recruitmentPolicyMatcher';
 
 export interface BenefitCounts {
   danh_muc_chinh_sach: number;
@@ -62,18 +72,19 @@ export const DEFAULT_RECRUITMENT_POLICIES: RecruitmentPolicyItem[] = [
     id: 'CS_GT_01',
     stt: 1,
     maChinhSach: 'CS-GT-01',
-    tenChinhSach: 'Chính sách thưởng giới thiệu nhân viên mới',
+    tenChinhSach: 'Chính sách thưởng giới thiệu nhân viên mới (2026)',
     loaiChinhSach: 'thuong_gioi_thieu',
     doiTuong:
-      'Toàn thể Cán bộ Nhân viên đang làm việc tại Công ty giới thiệu ứng viên cho các vị trí Vận hành (Bếp, Bán hàng, Phục vụ, Tạp vụ)',
+      'Nhân sự khối trực tiếp và gián tiếp (Không áp dụng đối với nhân sự thuộc bộ phận Tuyển dụng). Đối tượng hưởng: Nhân sự giới thiệu và nhân sự được giới thiệu.',
+    viTriApDung: [...STANDARD_REFERRAL_POSITION_KEYS],
     chinhSachHoTro:
-      '500,000 đ – 1,000,000 đ / người (tùy theo từng điểm bếp và vị trí tuyển dụng)',
-    thoiHan: 'Nhân viên mới làm việc đủ 30 ngày công thực tế và không vi phạm kỷ luật',
-    thoiGianApDung: '01/01/2026 – 31/12/2026 (Chi trả cùng kỳ lương liền kề)',
+      'Mỗi bên (Người giới thiệu & Người được giới thiệu): Sau 30 ngày 500,000 VNĐ + Sau 60 ngày 500,000 VNĐ (Tổng 1,000,000 VNĐ/người; 2,000,000 VNĐ/cặp)',
+    thoiHan: '2 giai đoạn: Sau 30 ngày (500,000đ/bên) & Sau 60 ngày (500,000đ/bên)',
+    thoiGianApDung: '01/01/2026 – 31/12/2026 (Chốt 25 hàng tháng • Chi trả 05 tháng sau • Chuyển khoản)',
     dieuKienChiTiet:
-      'Người giới thiệu nộp thông tin trước khi NVM phỏng vấn; NVM phải hoàn thành 30 ngày công',
+      '1. Người giới thiệu và được giới thiệu còn đang làm việc đến thời điểm chi trả thưởng. 2. Không áp dụng cho trường hợp sa thải, Công ty không ký hợp đồng tiếp, vi phạm quy định công ty.',
     trangThai: 'dang_ap_dung',
-    ghiChu: 'Áp dụng cho toàn bộ các điểm bếp và khối văn phòng',
+    ghiChu: 'Áp dụng tại tất cả địa điểm kinh doanh của Welstory Việt Nam tại các khu vực đang hoạt động.',
     nguoiTao: 'Ban Tuyển dụng',
     capNhatLuc: '2026-01-01T08:00:00.000Z',
   },
@@ -81,18 +92,21 @@ export const DEFAULT_RECRUITMENT_POLICIES: RecruitmentPolicyItem[] = [
     id: 'CS_QL_01',
     stt: 2,
     maChinhSach: 'CS-QL-01',
-    tenChinhSach: 'Chính sách thu hút người cũ quay lại làm việc',
+    tenChinhSach: 'Chính sách thưởng nhân sự cũ quay trở lại làm việc: Khối trực tiếp (Khối bếp)',
     loaiChinhSach: 'nguoi_cu_quay_lai',
     doiTuong:
-      'Cựu nhân viên từng làm việc trên 06 tháng, hoàn tất thủ tục nghỉ đúng quy trình, đánh giá Tốt hoặc Bình thường',
+      'Toàn bộ nhân sự cũ từng làm việc tại khối trực tiếp (khối bếp: Coffee Shop, Mini mart, Canteen) tự ứng tuyển quay trở lại làm việc; 7 nhóm vị trí tuyển dụng chuẩn.',
+    viTriApDung: [...STANDARD_REFERRAL_POSITION_KEYS],
+    khuVucBepApDung: [],
+    mucHoTroThangMacDinh: 2000000,
     chinhSachHoTro:
-      'Thưởng tái gia nhập 500,000 đ – 1,500,000 đ + Bảo lưu xếp bậc tay nghề và bậc lương phù hợp',
-    thoiHan: 'Hoàn thành đủ 01 tháng làm việc đầu tiên kể từ ngày ký lại HĐLĐ',
-    thoiGianApDung: 'Từ 01/01/2026 đến khi có thông báo mới',
+      'Tổng 2,000,000 VNĐ chia 4 giai đoạn: Sau 30 ngày (500,000đ) • Sau 60 ngày (500,000đ) • Sau 90 ngày (500,000đ) • Sau 120 ngày (500,000đ).',
+    thoiHan: '4 giai đoạn: 30 ngày, 60 ngày, 90 ngày, 120 ngày (500,000đ/đợt)',
+    thoiGianApDung: '01/01/2026 – 31/12/2026 (Chốt 25 hàng tháng • Chi trả 05 tháng sau • Chuyển khoản)',
     dieuKienChiTiet:
-      'Được quản lý điểm/bếp tiếp nhận và Trưởng nhóm Tuyển dụng/C&B phê duyệt',
+      'Không áp dụng kèm Thưởng giới thiệu. Không áp dụng nếu trước đây tự ý nghỉ việc hoặc vi phạm thời gian báo trước; không áp dụng cho sa thải, Công ty không ký HĐ tiếp, vi phạm quy định công ty.',
     trangThai: 'dang_ap_dung',
-    ghiChu: 'Không áp dụng cho nhân viên từng bị xử lý kỷ luật sa thải',
+    ghiChu: 'Áp dụng tại tất cả địa điểm kinh doanh của Welstory Việt Nam tại các khu vực đang hoạt động.',
     nguoiTao: 'Ban Tuyển dụng',
     capNhatLuc: '2026-01-01T08:00:00.000Z',
   },
@@ -100,18 +114,43 @@ export const DEFAULT_RECRUITMENT_POLICIES: RecruitmentPolicyItem[] = [
     id: 'CS_NT_01',
     stt: 3,
     maChinhSach: 'CS-NT-01',
-    tenChinhSach: 'Chính sách hỗ trợ nhà trọ cho nhân viên mới',
+    tenChinhSach: 'Chính sách hỗ trợ nhà trọ — Mức chuẩn (500,000đ/tháng)',
     loaiChinhSach: 'ho_tro_nha_tro',
     doiTuong:
-      'Nhân viên mới có hộ khẩu ngoài tỉnh (khoảng cách đến nơi làm việc từ 30km trở lên) phải thuê trọ hoặc ở KTX',
+      '7 nhóm vị trí (Bếp phụ, Bếp chính, NV pha chế, NV bán hàng, Cửa hàng trưởng, Dinh dưỡng viên, Giám sát) đang thuê trọ, nhà cách nơi làm việc ≥ 30 km, còn làm việc tới thời điểm chi trả.',
+    viTriApDung: [...STANDARD_REFERRAL_POSITION_KEYS],
+    khuVucBepApDung: [],
+    mucHoTroThangMacDinh: 500000,
     chinhSachHoTro:
-      '500,000 đ/tháng/người (chi trả tiền mặt) HOẶC Bố trí 01 chỗ ở miễn phí tại Ký túc xá công ty',
-    thoiHan: 'Hỗ trợ tối đa 03 đến 06 tháng đầu tiên kể từ ngày nhận việc chính thức',
-    thoiGianApDung: 'Áp dụng liên tục trong năm 2026',
+      '500,000 VNĐ/tháng × 12 tháng (Tổng 6,000,000 VNĐ). Không áp dụng khi tạm hoãn HĐ, nghỉ dài ngày, hoặc số công < 15 công/tháng.',
+    thoiHan: '12 tháng kể từ ngày nhận việc (cho 1 người thuộc đối tượng)',
+    thoiGianApDung: '01/01/2026 – 31/12/2026 (Chốt 25 hàng tháng • Chi trả 05 tháng sau • Chuyển khoản)',
     dieuKienChiTiet:
-      'Có hợp đồng thuê nhà trọ hoặc giấy xác nhận tạm trú hợp lệ được quản lý cơ sở xác nhận',
+      'Áp dụng tại tất cả địa điểm kinh doanh của Welstory Việt Nam tại các khu vực đang hoạt động trừ khu vực Bắc Giang cũ, Phú Thọ mới, FPT DUYTAN, FPT TOWER.',
     trangThai: 'dang_ap_dung',
-    ghiChu: 'Xét duyệt theo tháng, chi trả cùng kỳ lương',
+    ghiChu: 'Tự động áp dụng cho các bếp không thuộc nhóm ưu tiên 1,000,000đ.',
+    nguoiTao: 'Bộ phận C&B',
+    capNhatLuc: '2026-01-01T08:00:00.000Z',
+  },
+  {
+    id: 'CS_NT_02',
+    stt: 4,
+    maChinhSach: 'CS-NT-02',
+    tenChinhSach: 'Chính sách hỗ trợ nhà trọ — Mức ưu tiên (1,000,000đ/tháng)',
+    loaiChinhSach: 'ho_tro_nha_tro',
+    doiTuong:
+      '7 nhóm vị trí (Bếp phụ, Bếp chính, NV pha chế, NV bán hàng, Cửa hàng trưởng, Dinh dưỡng viên, Giám sát) đang thuê trọ, nhà cách nơi làm việc ≥ 30 km, còn làm việc tới thời điểm chi trả.',
+    viTriApDung: [...STANDARD_REFERRAL_POSITION_KEYS],
+    khuVucBepApDung: ['FPT DUYTAN', 'FPT TOWER'],
+    mucHoTroThangMacDinh: 1000000,
+    chinhSachHoTro:
+      '1,000,000 VNĐ/tháng × 12 tháng (Tổng 12,000,000 VNĐ). Không áp dụng khi tạm hoãn HĐ, nghỉ dài ngày, hoặc số công < 15 công/tháng.',
+    thoiHan: '12 tháng kể từ ngày nhận việc (cho 1 người thuộc đối tượng)',
+    thoiGianApDung: '01/01/2026 – 31/12/2026 (Chốt 25 hàng tháng • Chi trả 05 tháng sau • Chuyển khoản)',
+    dieuKienChiTiet:
+      'Áp dụng tại các địa điểm thuộc tỉnh Bắc Giang cũ, tỉnh Phú Thọ mới, FPT Duy Tân, FPT TOWER đang được hưởng.',
+    trangThai: 'dang_ap_dung',
+    ghiChu: 'Có thể tích chọn bổ sung các Bếp thuộc Bắc Giang cũ / Phú Thọ mới từ Cơ cấu tổ chức.',
     nguoiTao: 'Bộ phận C&B',
     capNhatLuc: '2026-01-01T08:00:00.000Z',
   },
@@ -322,6 +361,9 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
     tenChinhSach: '',
     loaiChinhSach: 'thuong_gioi_thieu',
     doiTuong: '',
+    viTriApDung: [],
+    khuVucBepApDung: [],
+    mucHoTroThangMacDinh: undefined,
     chinhSachHoTro: '',
     thoiHan: '',
     thoiGianApDung: '01/01/2026 – 31/12/2026',
@@ -331,48 +373,70 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
     nguoiTao: currentUser.name || currentUser.email,
   });
 
-  const emptyReferralForm = (): Omit<ReferralBonusRecord, 'id' | 'capNhatLuc'> => ({
-    maNVNguoiGioiThieu: '',
-    tenNguoiGioiThieu: '',
-    phongNguoiGioiThieu: '',
-    sdtNguoiGioiThieu: '',
-    hoVaTenUngVien: '',
-    soCCCD: '',
-    soDienThoai: '',
-    khoi: '',
-    ban: '',
-    phong: '',
-    congViec: '',
-    chucVu: '',
-    ngayVaoLam: new Date().toISOString().slice(0, 10),
-    ngayDuDieuKien: addDaysIso(new Date().toISOString().slice(0, 10), 30),
-    mucThuong: 500000,
-    kyChiTra: currentMonthLabel(),
-    trangThai: 'cho_duyet',
-    ghiChu: '',
-    nguoiTao: currentUser.name || currentUser.email,
-  });
+  const emptyReferralForm = (): Omit<ReferralBonusRecord, 'id' | 'capNhatLuc'> => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return {
+      maNVNguoiGioiThieu: '',
+      tenNguoiGioiThieu: '',
+      phongNguoiGioiThieu: '',
+      sdtNguoiGioiThieu: '',
+      hoVaTenUngVien: '',
+      soCCCD: '',
+      soDienThoai: '',
+      khoi: '',
+      ban: '',
+      phong: '',
+      congViec: '',
+      chucVu: '',
+      ngayVaoLam: todayIso,
+      ngayDuDieuKien: addDaysIso(todayIso, 30),
+      ngayDuDieuKienDot2: addDaysIso(todayIso, 60),
+      mucThuong: 2000000,
+      mucThuongDot1: 1000000,
+      mucThuongDot2: 1000000,
+      trangThaiDot1: 'cho_duyet',
+      trangThaiDot2: 'cho_duyet',
+      lyDoKhongApDung: '',
+      kyChiTra: calculatePolicyPayoutSchedule(todayIso, 30).kyChiTraLabel,
+      trangThai: 'cho_duyet',
+      ghiChu: '',
+      nguoiTao: currentUser.name || currentUser.email,
+    };
+  };
 
-  const emptyRehireForm = (): Omit<RehireEmployeeRecord, 'id' | 'capNhatLuc'> => ({
-    maNVCu: '',
-    hoVaTen: '',
-    soCCCD: '',
-    soDienThoai: '',
-    khoi: '',
-    ban: '',
-    phongCu: '',
-    ngayNghiViecCu: '',
-    lyDoNghiCu: '',
-    phongMoi: '',
-    congViec: '',
-    chucVu: '',
-    ngayQuayLai: new Date().toISOString().slice(0, 10),
-    mucHoTro: 0,
-    danhGiaTruocDay: 'tot',
-    trangThai: 'cho_duyet',
-    ghiChu: '',
-    nguoiTao: currentUser.name || currentUser.email,
-  });
+  const emptyRehireForm = (): Omit<RehireEmployeeRecord, 'id' | 'capNhatLuc'> => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return {
+      maNVCu: '',
+      hoVaTen: '',
+      soCCCD: '',
+      soDienThoai: '',
+      khoi: '',
+      ban: '',
+      phongCu: '',
+      moHinhBepCu: 'Canteen',
+      ngayNghiViecCu: '',
+      lyDoNghiCu: '',
+      phongMoi: '',
+      congViec: '',
+      chucVu: '',
+      ngayQuayLai: todayIso,
+      ngayMoc30: addDaysIso(todayIso, 30),
+      ngayMoc60: addDaysIso(todayIso, 60),
+      ngayMoc90: addDaysIso(todayIso, 90),
+      ngayMoc120: addDaysIso(todayIso, 120),
+      mucHoTro: 2000000,
+      mucThuongDot1: 500000,
+      mucThuongDot2: 500000,
+      mucThuongDot3: 500000,
+      mucThuongDot4: 500000,
+      lyDoKhongApDung: '',
+      danhGiaTruocDay: 'tot',
+      trangThai: 'cho_duyet',
+      ghiChu: '',
+      nguoiTao: currentUser.name || currentUser.email,
+    };
+  };
 
   const emptyHousingForm = (): Omit<HousingSupportRecord, 'id' | 'capNhatLuc'> => ({
     maNV: '',
@@ -389,10 +453,13 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
     diaChiNhaTro: '',
     loaiHoTro: 'tien_mat',
     mucHoTroThang: 500000,
-    soThangHoTro: 3,
-    tongHoTro: 1500000,
+    soThangHoTro: 12,
+    tongHoTro: 6000000,
+    khoangCachKm: 30,
+    dangThueTro: true,
+    lyDoKhongApDung: '',
     tuNgay: new Date().toISOString().slice(0, 10),
-    denNgay: addDaysIso(new Date().toISOString().slice(0, 10), 90),
+    denNgay: addDaysIso(new Date().toISOString().slice(0, 10), 360),
     trangThai: 'cho_duyet',
     ghiChu: '',
     nguoiTao: currentUser.name || currentUser.email,
@@ -568,6 +635,8 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         chucVu: rec.chucVu || prev.chucVu,
         ngayVaoLam: ngayVao,
         ngayDuDieuKien: addDaysIso(ngayVao, 30),
+        ngayDuDieuKienDot2: addDaysIso(ngayVao, 60),
+        kyChiTra: calculatePolicyPayoutSchedule(ngayVao, 30).kyChiTraLabel,
       }));
     } else if (activeSubTab === 'nguoi_cu_quay_lai') {
       setRehireForm((prev) => ({
@@ -578,26 +647,45 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         khoi: rec.khoi || prev.khoi,
         ban: rec.ban || prev.ban,
         phongMoi: rec.phong || prev.phongMoi,
-        congViec: rec.congViec || prev.congViec,
+        congViec: (rec as any).congViec || prev.congViec,
         chucVu: rec.chucVu || prev.chucVu,
         ngayQuayLai: ngayVao,
+        ngayMoc30: addDaysIso(ngayVao, 30),
+        ngayMoc60: addDaysIso(ngayVao, 60),
+        ngayMoc90: addDaysIso(ngayVao, 90),
+        ngayMoc120: addDaysIso(ngayVao, 120),
       }));
     } else if (activeSubTab === 'ho_tro_nha_tro') {
-      setHousingForm((prev) => ({
-        ...prev,
-        hoVaTen: rec.hoVaTen || prev.hoVaTen,
-        soCCCD: rec.soCCCD || prev.soCCCD,
-        soDienThoai: rec.soDienThoai || prev.soDienThoai,
-        khoi: rec.khoi || prev.khoi,
-        ban: rec.ban || prev.ban,
-        phong: rec.phong || prev.phong,
-        congViec: rec.congViec || prev.congViec,
-        chucVu: rec.chucVu || prev.chucVu,
-        ngayVaoLam: ngayVao,
-        queQuan: rec.queQuan || prev.queQuan,
-        tuNgay: ngayVao,
-        denNgay: addDaysIso(ngayVao, (prev.soThangHoTro || 3) * 30),
-      }));
+      const matchedPol = matchBestEffectivePolicy(policies, 'ho_tro_nha_tro', {
+        chucVu: rec.chucVu,
+        congViec: (rec as any).congViec,
+        phong: rec.phong,
+        ban: rec.ban,
+        khoi: rec.khoi,
+      });
+      const defaultMuc =
+        matchedPol?.mucHoTroThangMacDinh ?? parseDefaultAmountFromPolicy(matchedPol, 500000);
+      setHousingForm((prev) => {
+        const months = prev.soThangHoTro || 12;
+        return {
+          ...prev,
+          hoVaTen: rec.hoVaTen || prev.hoVaTen,
+          soCCCD: rec.soCCCD || prev.soCCCD,
+          soDienThoai: rec.soDienThoai || prev.soDienThoai,
+          khoi: rec.khoi || prev.khoi,
+          ban: rec.ban || prev.ban,
+          phong: rec.phong || prev.phong,
+          congViec: (rec as any).congViec || prev.congViec,
+          chucVu: rec.chucVu || prev.chucVu,
+          ngayVaoLam: ngayVao,
+          queQuan: rec.queQuan || prev.queQuan,
+          mucHoTroThang: defaultMuc,
+          soThangHoTro: months,
+          tongHoTro: defaultMuc * months,
+          tuNgay: ngayVao,
+          denNgay: addDaysIso(ngayVao, months * 30),
+        };
+      });
     }
     showToast('success', `Đã điền thông tin từ hồ sơ NVM: ${rec.hoVaTen}`);
   };
@@ -862,10 +950,16 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         },
         (referralForm as any).chinhSachId
       );
+      const dot1 = Number(referralForm.mucThuongDot1 ?? 1000000) || 0;
+      const dot2 = Number(referralForm.mucThuongDot2 ?? 1000000) || 0;
       payload = {
         ...referralForm,
         id: editingId || undefined,
-        mucThuong: Number(referralForm.mucThuong) || 0,
+        ngayDuDieuKienDot2:
+          referralForm.ngayDuDieuKienDot2 || addDaysIso(referralForm.ngayVaoLam, 60),
+        mucThuongDot1: dot1,
+        mucThuongDot2: dot2,
+        mucThuong: Number(referralForm.mucThuong) || dot1 + dot2,
         chinhSachId: matchedPol?.id,
         maChinhSach: matchedPol?.maChinhSach,
         tenChinhSach: matchedPol?.tenChinhSach,
@@ -902,10 +996,22 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         },
         (rehireForm as any).chinhSachId
       );
+      const d1 = Number(rehireForm.mucThuongDot1 ?? 500000) || 0;
+      const d2 = Number(rehireForm.mucThuongDot2 ?? 500000) || 0;
+      const d3 = Number(rehireForm.mucThuongDot3 ?? 500000) || 0;
+      const d4 = Number(rehireForm.mucThuongDot4 ?? 500000) || 0;
       payload = {
         ...rehireForm,
         id: editingId || undefined,
-        mucHoTro: Number(rehireForm.mucHoTro) || 0,
+        ngayMoc30: rehireForm.ngayMoc30 || addDaysIso(rehireForm.ngayQuayLai, 30),
+        ngayMoc60: rehireForm.ngayMoc60 || addDaysIso(rehireForm.ngayQuayLai, 60),
+        ngayMoc90: rehireForm.ngayMoc90 || addDaysIso(rehireForm.ngayQuayLai, 90),
+        ngayMoc120: rehireForm.ngayMoc120 || addDaysIso(rehireForm.ngayQuayLai, 120),
+        mucThuongDot1: d1,
+        mucThuongDot2: d2,
+        mucThuongDot3: d3,
+        mucThuongDot4: d4,
+        mucHoTro: Number(rehireForm.mucHoTro) || d1 + d2 + d3 + d4,
         chinhSachId: matchedPol?.id,
         maChinhSach: matchedPol?.maChinhSach,
         tenChinhSach: matchedPol?.tenChinhSach,
@@ -1244,10 +1350,14 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         'Công việc',
         'Chức vụ',
         'Ngày vào làm',
-        'Ngày đủ điều kiện',
-        'Mức thưởng (VNĐ)',
+        'Mốc Đợt 1 (+30 ngày)',
+        'Thưởng Đợt 1 (2 bên)',
+        'Mốc Đợt 2 (+60 ngày)',
+        'Thưởng Đợt 2 (2 bên)',
+        'Tổng mức thưởng 2 bên (VNĐ)',
         'Kỳ chi trả',
         'Trạng thái',
+        'Lý do không áp dụng',
         'Ghi chú',
       ];
       rows = filteredReferrals.map((r, i) => [
@@ -1266,9 +1376,13 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
         r.chucVu,
         r.ngayVaoLam,
         r.ngayDuDieuKien,
+        r.mucThuongDot1 ?? 1000000,
+        r.ngayDuDieuKienDot2 || addDaysIso(r.ngayVaoLam, 60),
+        r.mucThuongDot2 ?? 1000000,
         r.mucThuong,
         r.kyChiTra,
         STATUS_META[r.trangThai]?.label || r.trangThai,
+        r.lyDoKhongApDung || '',
         r.ghiChu,
       ]);
       filename = `Thuong_Gioi_Thieu_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -1986,6 +2100,9 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                   <th className="py-2.5 px-3 border-r border-blue-800/60 min-w-[210px]">
                     Đối tượng áp dụng
                   </th>
+                  <th className="py-2.5 px-3 border-r border-blue-800/60 min-w-[170px]">
+                    Khu vực / Bếp hỗ trợ
+                  </th>
                   <th className="py-2.5 px-3 border-r border-blue-800/60 min-w-[190px]">
                     Chính sách hỗ trợ
                   </th>
@@ -2004,7 +2121,7 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
               <tbody className="divide-y divide-slate-200">
                 {filteredPolicies.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400">
+                    <td colSpan={10} className="py-12 text-center text-slate-400">
                       Chưa có chính sách nào phù hợp. Nhấn{' '}
                       <strong>&ldquo;+ Thêm Chính Sách Mới&rdquo;</strong> hoặc{' '}
                       <strong>&ldquo;Mặc định&rdquo;</strong> để nạp dữ liệu.
@@ -2035,6 +2152,46 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         <div className="font-medium line-clamp-3 leading-relaxed">
                           {p.doiTuong}
                         </div>
+                        {p.viTriApDung && p.viTriApDung.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {p.viTriApDung.slice(0, 6).map((posKey) => (
+                              <span
+                                key={posKey}
+                                className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold"
+                              >
+                                {posKey.replace('::', ' • ')}
+                              </span>
+                            ))}
+                            {p.viTriApDung.length > 6 && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                +{p.viTriApDung.length - 6} vị trí
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 border-r border-slate-100 text-slate-700">
+                        {p.khuVucBepApDung && p.khuVucBepApDung.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {p.khuVucBepApDung.slice(0, 5).map((bep) => (
+                              <span
+                                key={bep}
+                                className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold"
+                              >
+                                {bep}
+                              </span>
+                            ))}
+                            {p.khuVucBepApDung.length > 5 && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                +{p.khuVucBepApDung.length - 5} bếp
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-500 italic">
+                            Tất cả khu vực (trừ nhóm ưu tiên)
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-3 border-r border-slate-100">
                         <div className="font-bold text-emerald-800 bg-emerald-50/60 p-2 rounded-lg border border-emerald-200/80 leading-relaxed">
@@ -2216,13 +2373,44 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                           <div className="text-amber-800">GT: {formatDateDDMMYYYY(r.ngayGioiThieu)}</div>
                         )}
                         <div className="text-slate-800">Vào: {formatDateDDMMYYYY(r.ngayVaoLam) || '—'}</div>
-                        <div className="text-emerald-700">ĐK: {formatDateDDMMYYYY(r.ngayDuDieuKien) || '—'}</div>
+                        <div className="text-emerald-700">Đ1 (30n): {formatDateDDMMYYYY(r.ngayDuDieuKien) || '—'}</div>
+                        <div className="text-blue-700">
+                          Đ2 (60n): {formatDateDDMMYYYY(r.ngayDuDieuKienDot2 || addDaysIso(r.ngayVaoLam, 60)) || '—'}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-2.5 text-right border-r border-slate-100 font-mono font-bold text-slate-900">
-                        {formatVnd(r.mucThuong)}
+                      <td className="py-2.5 px-2.5 text-right border-r border-slate-100 font-mono text-slate-900">
+                        <div className="font-bold text-emerald-700">{formatVnd(r.mucThuong)}</div>
+                        <div className="text-[10px] text-slate-500">
+                          Đ1: {formatVnd(r.mucThuongDot1 ?? 1000000)} • Đ2: {formatVnd(r.mucThuongDot2 ?? 1000000)}
+                        </div>
+                        {(() => {
+                          const matchedPol = policies.find((p) => p.id === r.chinhSachId);
+                          const elig = evaluateReferralEligibility({
+                            phongNguoiGioiThieu: r.phongNguoiGioiThieu,
+                            congViec: r.congViec,
+                            chucVu: r.chucVu,
+                            ngayVaoLam: r.ngayVaoLam,
+                            lyDoKhongApDung: r.lyDoKhongApDung,
+                            policy: matchedPol,
+                          });
+                          return !elig.eligible ? (
+                            <div
+                              className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold"
+                              title={elig.warnings.join(' | ')}
+                            >
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Cần kiểm tra ĐK</span>
+                            </div>
+                          ) : null;
+                        })()}
                       </td>
-                      <td className="py-2.5 px-2.5 border-r border-slate-100 text-slate-700">
-                        {r.kyChiTra || '—'}
+                      <td className="py-2.5 px-2.5 border-r border-slate-100 text-slate-700 text-[11px]">
+                        <div className="font-semibold text-emerald-700">
+                          Đ1: {calculatePolicyPayoutSchedule(r.ngayVaoLam, 30).kyChiTraLabel}
+                        </div>
+                        <div className="text-blue-700">
+                          Đ2: {calculatePolicyPayoutSchedule(r.ngayVaoLam, 60).kyChiTraLabel}
+                        </div>
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100">
                         <select
@@ -2345,9 +2533,14 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       <td className="py-2.5 px-3 border-r border-slate-100">
                         <div className="font-medium text-slate-800">
                           Phòng cũ: {r.phongCu || '—'}
+                          {r.moHinhBepCu && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                              {r.moHinhBepCu}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          Nghỉ: {r.ngayNghiViecCu || '—'}
+                          Nghỉ: {formatDateDDMMYYYY(r.ngayNghiViecCu) || '—'}
                         </div>
                         {r.lyDoNghiCu && (
                           <div className="text-[10px] text-slate-400 italic">
@@ -2372,7 +2565,19 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         )}
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100 font-mono text-[11px] text-slate-800">
-                        {r.ngayQuayLai || '—'}
+                        <div>Vào: {formatDateDDMMYYYY(r.ngayQuayLai) || '—'}</div>
+                        <div className="text-[10px] text-emerald-700">
+                          Đ1 (30n): {calculatePolicyPayoutSchedule(r.ngayQuayLai, 30).kyChiTraLabel}
+                        </div>
+                        <div className="text-[10px] text-blue-700">
+                          Đ2 (60n): {calculatePolicyPayoutSchedule(r.ngayQuayLai, 60).kyChiTraLabel}
+                        </div>
+                        <div className="text-[10px] text-indigo-700">
+                          Đ3 (90n): {calculatePolicyPayoutSchedule(r.ngayQuayLai, 90).kyChiTraLabel}
+                        </div>
+                        <div className="text-[10px] text-purple-700">
+                          Đ4 (120n): {calculatePolicyPayoutSchedule(r.ngayQuayLai, 120).kyChiTraLabel}
+                        </div>
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100">
                         <span
@@ -2383,8 +2588,31 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                           {REHIRE_RATING_META[r.danhGiaTruocDay]?.label || r.danhGiaTruocDay}
                         </span>
                       </td>
-                      <td className="py-2.5 px-2.5 text-right border-r border-slate-100 font-mono font-bold text-slate-900">
-                        {formatVnd(r.mucHoTro)}
+                      <td className="py-2.5 px-2.5 text-right border-r border-slate-100 font-mono text-slate-900">
+                        <div className="font-bold text-emerald-700">{formatVnd(r.mucHoTro)}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {formatVnd(r.mucThuongDot1 ?? 500000)} × 4 đợt
+                        </div>
+                        {(() => {
+                          const matchedPol = policies.find((p) => p.id === r.chinhSachId);
+                          const elig = evaluateRehireEligibility({
+                            congViec: r.congViec,
+                            chucVu: r.chucVu,
+                            ngayQuayLai: r.ngayQuayLai,
+                            lyDoNghiCu: r.lyDoNghiCu,
+                            lyDoKhongApDung: r.lyDoKhongApDung,
+                            policy: matchedPol,
+                          });
+                          return !elig.eligible ? (
+                            <div
+                              className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold"
+                              title={elig.warnings.join(' | ')}
+                            >
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Cần kiểm tra ĐK</span>
+                            </div>
+                          ) : null;
+                        })()}
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100">
                         <select
@@ -2535,8 +2763,11 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         </div>
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100 font-mono text-[11px]">
-                        <div>Từ: {r.tuNgay || '—'}</div>
-                        <div className="text-slate-500">Đến: {r.denNgay || '—'}</div>
+                        <div>Từ: {formatDateDDMMYYYY(r.tuNgay) || '—'}</div>
+                        <div className="text-slate-500">Đến: {formatDateDDMMYYYY(r.denNgay) || '—'}</div>
+                        <div className="text-[10px] text-emerald-700 mt-0.5">
+                          Đ1: {calculatePolicyPayoutSchedule(r.tuNgay || r.ngayVaoLam, 30).kyChiTraLabel}
+                        </div>
                       </td>
                       <td className="py-2.5 px-2.5 border-r border-slate-100">
                         <select
@@ -2751,6 +2982,210 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       placeholder="Quy định rõ đối tượng được hưởng (VD: Toàn thể CBNV giới thiệu ứng viên cho các vị trí Vận hành...)"
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none focus:border-[#1a73e8]"
                     />
+                  </div>
+
+                  {/* Tích chọn Công việc / Chức vụ theo Tiêu chuẩn lương */}
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-800 text-xs">
+                          Vị trí tuyển dụng áp dụng (theo Tiêu chuẩn lương)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Tích chọn các Công việc / Chức vụ được áp dụng chính sách này ({(policyForm.viTriApDung || []).length} vị trí đang chọn).
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPolicyForm({
+                              ...policyForm,
+                              viTriApDung: [...STANDARD_REFERRAL_POSITION_KEYS],
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Chọn chuẩn Thưởng GT
+                        </button>
+                        {(policyForm.viTriApDung || []).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPolicyForm({ ...policyForm, viTriApDung: [] })
+                            }
+                            className="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Bỏ chọn hết
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {DEFAULT_JOB_POSITIONS.map((job) => {
+                        const selectedList = policyForm.viTriApDung || [];
+                        const jobKeys = job.chucVus.map((cv) => makePositionKey(job.name, cv));
+                        const allChecked = jobKeys.length > 0 && jobKeys.every((k) => selectedList.includes(k));
+                        return (
+                          <div
+                            key={job.id}
+                            className="rounded-lg border border-slate-200 bg-white p-2 space-y-1.5"
+                          >
+                            <label className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] border-b border-slate-100 pb-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={allChecked}
+                                onChange={(e) => {
+                                  const nextSet = new Set(selectedList);
+                                  if (e.target.checked) {
+                                    jobKeys.forEach((k) => nextSet.add(k));
+                                  } else {
+                                    jobKeys.forEach((k) => nextSet.delete(k));
+                                  }
+                                  setPolicyForm({
+                                    ...policyForm,
+                                    viTriApDung: Array.from(nextSet),
+                                  });
+                                }}
+                                className="rounded border-slate-300 text-blue-600"
+                              />
+                              <span>{job.name}</span>
+                            </label>
+                            <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                              {job.chucVus.map((cv) => {
+                                const key = makePositionKey(job.name, cv);
+                                const checked = selectedList.includes(key);
+                                return (
+                                  <label
+                                    key={key}
+                                    className="inline-flex items-center gap-1 text-[11px] text-slate-700 cursor-pointer"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        const nextSet = new Set(selectedList);
+                                        if (e.target.checked) nextSet.add(key);
+                                        else nextSet.delete(key);
+                                        setPolicyForm({
+                                          ...policyForm,
+                                          viTriApDung: Array.from(nextSet),
+                                        });
+                                      }}
+                                      className="rounded border-slate-300 text-blue-600"
+                                    />
+                                    <span>{cv}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tích chọn Khu vực / Bếp được hỗ trợ từ Cơ cấu tổ chức tiêu chuẩn */}
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-800 text-xs">
+                          Khu vực / Bếp được hỗ trợ (lấy từ Cơ cấu tổ chức tiêu chuẩn)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Chọn các Bếp/Phòng áp dụng riêng cho chính sách này ({(policyForm.khuVucBepApDung || []).length} bếp đang chọn; để trống nếu áp dụng chung).
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-slate-600">Mức/tháng:</span>
+                          <input
+                            type="number"
+                            step={50000}
+                            min={0}
+                            value={policyForm.mucHoTroThangMacDinh ?? ''}
+                            onChange={(e) =>
+                              setPolicyForm({
+                                ...policyForm,
+                                mucHoTroThangMacDinh: e.target.value ? Number(e.target.value) : undefined,
+                              })
+                            }
+                            placeholder="500000 / 1000000"
+                            className="w-28 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-[11px] font-bold"
+                          />
+                        </div>
+                        {(policyForm.khuVucBepApDung || []).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPolicyForm({ ...policyForm, khuVucBepApDung: [] })}
+                            className="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Bỏ chọn hết
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
+                      {(organizationHierarchy || []).flatMap((khoi) =>
+                        (khoi.bans || []).map((ban) => {
+                          const selectedKitchens = policyForm.khuVucBepApDung || [];
+                          const banRoomNames = (ban.phongs || []).map((r) => r.name).filter(Boolean);
+                          if (banRoomNames.length === 0) return null;
+                          const allBanChecked = banRoomNames.every((n) => selectedKitchens.includes(n));
+                          return (
+                            <div
+                              key={`${khoi.id}_${ban.id}`}
+                              className="rounded-lg border border-slate-200 bg-white p-2 space-y-1.5"
+                            >
+                              <label className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] border-b border-slate-100 pb-1 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={allBanChecked}
+                                  onChange={(e) => {
+                                    const nextSet = new Set(selectedKitchens);
+                                    if (e.target.checked) banRoomNames.forEach((n) => nextSet.add(n));
+                                    else banRoomNames.forEach((n) => nextSet.delete(n));
+                                    setPolicyForm({
+                                      ...policyForm,
+                                      khuVucBepApDung: Array.from(nextSet),
+                                    });
+                                  }}
+                                  className="rounded border-slate-300 text-teal-600"
+                                />
+                                <span className="truncate">{khoi.name} • {ban.name}</span>
+                              </label>
+                              <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                                {banRoomNames.map((roomName) => {
+                                  const checked = selectedKitchens.includes(roomName);
+                                  return (
+                                    <label
+                                      key={roomName}
+                                      className="inline-flex items-center gap-1 text-[11px] text-slate-700 cursor-pointer"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={(e) => {
+                                          const nextSet = new Set(selectedKitchens);
+                                          if (e.target.checked) nextSet.add(roomName);
+                                          else nextSet.delete(roomName);
+                                          setPolicyForm({
+                                            ...policyForm,
+                                            khuVucBepApDung: Array.from(nextSet),
+                                          });
+                                        }}
+                                        className="rounded border-slate-300 text-teal-600"
+                                      />
+                                      <span>{roomName}</span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -3033,6 +3468,53 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
+                        Công việc (theo Tiêu chuẩn lương)
+                      </label>
+                      <select
+                        value={referralForm.congViec}
+                        onChange={(e) => {
+                          const nextJob = e.target.value;
+                          const jobObj = DEFAULT_JOB_POSITIONS.find((j) => j.name === nextJob);
+                          setReferralForm({
+                            ...referralForm,
+                            congViec: nextJob,
+                            chucVu: jobObj?.chucVus[0] || '',
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">-- Chọn Công việc --</option>
+                        {DEFAULT_JOB_POSITIONS.map((j) => (
+                          <option key={j.id} value={j.name}>
+                            {j.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Chức vụ
+                      </label>
+                      <select
+                        value={referralForm.chucVu}
+                        onChange={(e) =>
+                          setReferralForm({ ...referralForm, chucVu: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">-- Chọn Chức vụ --</option>
+                        {(
+                          DEFAULT_JOB_POSITIONS.find((j) => j.name === referralForm.congViec)
+                            ?.chucVus || []
+                        ).map((cv) => (
+                          <option key={cv} value={cv}>
+                            {cv}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
                         Ngày vào làm
                       </label>
                       <DateInputDDMMYYYY
@@ -3042,6 +3524,8 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                             ...referralForm,
                             ngayVaoLam: val,
                             ngayDuDieuKien: addDaysIso(val, 30),
+                            ngayDuDieuKienDot2: addDaysIso(val, 60),
+                            kyChiTra: calculatePolicyPayoutSchedule(val, 30).kyChiTraLabel,
                           })
                         }
                         className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
@@ -3049,40 +3533,7 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
-                        Ngày đủ ĐK (+30 ngày)
-                      </label>
-                      <DateInputDDMMYYYY
-                        value={referralForm.ngayDuDieuKien}
-                        onChange={(val) =>
-                          setReferralForm({
-                            ...referralForm,
-                            ngayDuDieuKien: val,
-                          })
-                        }
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        Mức thưởng (VNĐ)
-                      </label>
-                      <input
-                        type="number"
-                        step={50000}
-                        min={0}
-                        value={referralForm.mucThuong}
-                        onChange={(e) =>
-                          setReferralForm({
-                            ...referralForm,
-                            mucThuong: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold outline-none focus:border-[#1a73e8]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        Kỳ chi trả
+                        Kỳ chi trả (Hàng tháng • CK)
                       </label>
                       <input
                         type="text"
@@ -3095,6 +3546,130 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       />
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-emerald-50/50 border border-emerald-200 rounded-xl p-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Mốc Đợt 1 (+30 ngày)
+                      </label>
+                      <DateInputDDMMYYYY
+                        value={referralForm.ngayDuDieuKien}
+                        onChange={(val) =>
+                          setReferralForm({
+                            ...referralForm,
+                            ngayDuDieuKien: val,
+                          })
+                        }
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono bg-white outline-none focus:border-[#1a73e8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Thưởng Đợt 1 (2 bên)
+                      </label>
+                      <input
+                        type="number"
+                        step={100000}
+                        min={0}
+                        value={referralForm.mucThuongDot1 ?? 1000000}
+                        onChange={(e) => {
+                          const d1 = Number(e.target.value) || 0;
+                          const d2 = Number(referralForm.mucThuongDot2 ?? 1000000) || 0;
+                          setReferralForm({
+                            ...referralForm,
+                            mucThuongDot1: d1,
+                            mucThuong: d1 + d2,
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold bg-white outline-none focus:border-[#1a73e8]"
+                      />
+                      <span className="text-[10px] text-slate-500">500k GT + 500k NVM</span>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Mốc Đợt 2 (+60 ngày)
+                      </label>
+                      <DateInputDDMMYYYY
+                        value={referralForm.ngayDuDieuKienDot2 || addDaysIso(referralForm.ngayVaoLam, 60)}
+                        onChange={(val) =>
+                          setReferralForm({
+                            ...referralForm,
+                            ngayDuDieuKienDot2: val,
+                          })
+                        }
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono bg-white outline-none focus:border-[#1a73e8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Thưởng Đợt 2 (2 bên)
+                      </label>
+                      <input
+                        type="number"
+                        step={100000}
+                        min={0}
+                        value={referralForm.mucThuongDot2 ?? 1000000}
+                        onChange={(e) => {
+                          const d2 = Number(e.target.value) || 0;
+                          const d1 = Number(referralForm.mucThuongDot1 ?? 1000000) || 0;
+                          setReferralForm({
+                            ...referralForm,
+                            mucThuongDot2: d2,
+                            mucThuong: d1 + d2,
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold bg-white outline-none focus:border-[#1a73e8]"
+                      />
+                      <span className="text-[10px] text-slate-500">500k GT + 500k NVM</span>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Tổng thưởng 2 bên (VNĐ)
+                      </label>
+                      <input
+                        type="number"
+                        step={100000}
+                        min={0}
+                        value={referralForm.mucThuong}
+                        onChange={(e) =>
+                          setReferralForm({
+                            ...referralForm,
+                            mucThuong: Number(e.target.value),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-emerald-400 rounded-lg font-mono font-extrabold text-emerald-800 bg-white outline-none"
+                      />
+                      <span className="text-[10px] text-emerald-700">1tr Người GT + 1tr NVM</span>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const matchedPol = matchBestEffectivePolicy(policies, 'thuong_gioi_thieu', {
+                      chucVu: referralForm.chucVu,
+                      congViec: referralForm.congViec,
+                      phong: referralForm.phong,
+                      ban: referralForm.ban,
+                      khoi: referralForm.khoi,
+                    });
+                    const elig = evaluateReferralEligibility({
+                      phongNguoiGioiThieu: referralForm.phongNguoiGioiThieu,
+                      congViec: referralForm.congViec,
+                      chucVu: referralForm.chucVu,
+                      ngayVaoLam: referralForm.ngayVaoLam,
+                      lyDoKhongApDung: referralForm.lyDoKhongApDung,
+                      policy: matchedPol,
+                    });
+                    return !elig.eligible ? (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          {elig.warnings.map((w, idx) => (
+                            <div key={idx}>{w}</div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null;
+                  })()}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -3117,7 +3692,29 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         <option value="tu_choi">Từ chối</option>
                       </select>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Điều kiện loại trừ (nếu có)
+                      </label>
+                      <select
+                        value={referralForm.lyDoKhongApDung || ''}
+                        onChange={(e) =>
+                          setReferralForm({
+                            ...referralForm,
+                            lyDoKhongApDung: e.target.value,
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">Đủ điều kiện (Đang làm việc)</option>
+                        <option value="Thuộc bộ phận Tuyển dụng">Thuộc bộ phận Tuyển dụng</option>
+                        <option value="Sa thải">Sa thải</option>
+                        <option value="Công ty không ký hợp đồng tiếp">Công ty không ký hợp đồng tiếp</option>
+                        <option value="Vi phạm quy định công ty">Vi phạm quy định công ty</option>
+                        <option value="Nghỉ việc trước kỳ chi trả">Nghỉ việc trước kỳ chi trả</option>
+                      </select>
+                    </div>
+                    <div>
                       <label className="block font-semibold text-slate-700 mb-1">Ghi chú</label>
                       <input
                         type="text"
@@ -3238,22 +3835,40 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Lý do nghỉ việc trước đây
-                    </label>
-                    <input
-                      type="text"
-                      value={rehireForm.lyDoNghiCu}
-                      onChange={(e) =>
-                        setRehireForm({ ...rehireForm, lyDoNghiCu: e.target.value })
-                      }
-                      placeholder="VD: Việc gia đình, hết hợp đồng, chuyển chỗ ở..."
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none focus:border-[#1a73e8]"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Mô hình khối trực tiếp cũ (Khối bếp)
+                      </label>
+                      <select
+                        value={rehireForm.moHinhBepCu || 'Canteen'}
+                        onChange={(e) =>
+                          setRehireForm({ ...rehireForm, moHinhBepCu: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="Canteen">Canteen</option>
+                        <option value="Coffee Shop">Coffee Shop</option>
+                        <option value="Mini mart">Mini mart</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Lý do nghỉ việc trước đây
+                      </label>
+                      <input
+                        type="text"
+                        value={rehireForm.lyDoNghiCu}
+                        onChange={(e) =>
+                          setRehireForm({ ...rehireForm, lyDoNghiCu: e.target.value })
+                        }
+                        placeholder="VD: Việc gia đình, hết hợp đồng (Không áp dụng nếu Tự ý nghỉ / Vi phạm báo trước)..."
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none focus:border-[#1a73e8]"
+                      />
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
                         Khối tiếp nhận
@@ -3321,9 +3936,56 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         ))}
                       </datalist>
                     </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Công việc
+                      </label>
+                      <select
+                        value={rehireForm.congViec}
+                        onChange={(e) => {
+                          const nextJob = e.target.value;
+                          const jobObj = DEFAULT_JOB_POSITIONS.find((j) => j.name === nextJob);
+                          setRehireForm({
+                            ...rehireForm,
+                            congViec: nextJob,
+                            chucVu: jobObj?.chucVus[0] || '',
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">-- Chọn Công việc --</option>
+                        {DEFAULT_JOB_POSITIONS.map((j) => (
+                          <option key={j.id} value={j.name}>
+                            {j.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Chức vụ
+                      </label>
+                      <select
+                        value={rehireForm.chucVu}
+                        onChange={(e) =>
+                          setRehireForm({ ...rehireForm, chucVu: e.target.value })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">-- Chọn Chức vụ --</option>
+                        {(
+                          DEFAULT_JOB_POSITIONS.find((j) => j.name === rehireForm.congViec)
+                            ?.chucVus || []
+                        ).map((cv) => (
+                          <option key={cv} value={cv}>
+                            {cv}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-indigo-50/50 border border-indigo-200 rounded-xl p-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
                         Ngày quay lại làm việc
@@ -3331,14 +3993,136 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                       <DateInputDDMMYYYY
                         value={rehireForm.ngayQuayLai}
                         onChange={(val) =>
-                          setRehireForm({ ...rehireForm, ngayQuayLai: val })
+                          setRehireForm({
+                            ...rehireForm,
+                            ngayQuayLai: val,
+                            ngayMoc30: addDaysIso(val, 30),
+                            ngayMoc60: addDaysIso(val, 60),
+                            ngayMoc90: addDaysIso(val, 90),
+                            ngayMoc120: addDaysIso(val, 120),
+                          })
                         }
-                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono outline-none focus:border-[#1a73e8]"
+                        className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono bg-white outline-none focus:border-[#1a73e8]"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
-                        Mức hỗ trợ quay lại (VNĐ)
+                        Đợt 1 (30n: {formatDateDDMMYYYY(rehireForm.ngayMoc30 || addDaysIso(rehireForm.ngayQuayLai, 30))})
+                      </label>
+                      <input
+                        type="number"
+                        step={50000}
+                        min={0}
+                        value={rehireForm.mucThuongDot1 ?? 500000}
+                        onChange={(e) => {
+                          const d1 = Number(e.target.value) || 0;
+                          const sum =
+                            d1 +
+                            (Number(rehireForm.mucThuongDot2 ?? 500000) || 0) +
+                            (Number(rehireForm.mucThuongDot3 ?? 500000) || 0) +
+                            (Number(rehireForm.mucThuongDot4 ?? 500000) || 0);
+                          setRehireForm({ ...rehireForm, mucThuongDot1: d1, mucHoTro: sum });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold bg-white outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Đợt 2 (60n: {formatDateDDMMYYYY(rehireForm.ngayMoc60 || addDaysIso(rehireForm.ngayQuayLai, 60))})
+                      </label>
+                      <input
+                        type="number"
+                        step={50000}
+                        min={0}
+                        value={rehireForm.mucThuongDot2 ?? 500000}
+                        onChange={(e) => {
+                          const d2 = Number(e.target.value) || 0;
+                          const sum =
+                            (Number(rehireForm.mucThuongDot1 ?? 500000) || 0) +
+                            d2 +
+                            (Number(rehireForm.mucThuongDot3 ?? 500000) || 0) +
+                            (Number(rehireForm.mucThuongDot4 ?? 500000) || 0);
+                          setRehireForm({ ...rehireForm, mucThuongDot2: d2, mucHoTro: sum });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold bg-white outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Đợt 3 (90n: {formatDateDDMMYYYY(rehireForm.ngayMoc90 || addDaysIso(rehireForm.ngayQuayLai, 90))})
+                      </label>
+                      <input
+                        type="number"
+                        step={50000}
+                        min={0}
+                        value={rehireForm.mucThuongDot3 ?? 500000}
+                        onChange={(e) => {
+                          const d3 = Number(e.target.value) || 0;
+                          const sum =
+                            (Number(rehireForm.mucThuongDot1 ?? 500000) || 0) +
+                            (Number(rehireForm.mucThuongDot2 ?? 500000) || 0) +
+                            d3 +
+                            (Number(rehireForm.mucThuongDot4 ?? 500000) || 0);
+                          setRehireForm({ ...rehireForm, mucThuongDot3: d3, mucHoTro: sum });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold bg-white outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Đợt 4 (120n: {formatDateDDMMYYYY(rehireForm.ngayMoc120 || addDaysIso(rehireForm.ngayQuayLai, 120))})
+                      </label>
+                      <input
+                        type="number"
+                        step={50000}
+                        min={0}
+                        value={rehireForm.mucThuongDot4 ?? 500000}
+                        onChange={(e) => {
+                          const d4 = Number(e.target.value) || 0;
+                          const sum =
+                            (Number(rehireForm.mucThuongDot1 ?? 500000) || 0) +
+                            (Number(rehireForm.mucThuongDot2 ?? 500000) || 0) +
+                            (Number(rehireForm.mucThuongDot3 ?? 500000) || 0) +
+                            d4;
+                          setRehireForm({ ...rehireForm, mucThuongDot4: d4, mucHoTro: sum });
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold bg-white outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const matchedPol = matchBestEffectivePolicy(policies, 'nguoi_cu_quay_lai', {
+                      chucVu: rehireForm.chucVu,
+                      congViec: rehireForm.congViec,
+                      phong: rehireForm.phongMoi,
+                      ban: rehireForm.ban,
+                      khoi: rehireForm.khoi,
+                    });
+                    const elig = evaluateRehireEligibility({
+                      congViec: rehireForm.congViec,
+                      chucVu: rehireForm.chucVu,
+                      ngayQuayLai: rehireForm.ngayQuayLai,
+                      lyDoNghiCu: rehireForm.lyDoNghiCu,
+                      lyDoKhongApDung: rehireForm.lyDoKhongApDung,
+                      policy: matchedPol,
+                    });
+                    return !elig.eligible ? (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          {elig.warnings.map((w, idx) => (
+                            <div key={idx}>{w}</div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null;
+                  })()}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Tổng thưởng 4 đợt (VNĐ)
                       </label>
                       <input
                         type="number"
@@ -3351,8 +4135,29 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                             mucHoTro: Number(e.target.value),
                           })
                         }
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono font-bold outline-none focus:border-[#1a73e8]"
+                        className="w-full px-2.5 py-1.5 border border-emerald-400 rounded-lg font-mono font-extrabold text-emerald-800 bg-white outline-none"
                       />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Điều kiện loại trừ (nếu có)
+                      </label>
+                      <select
+                        value={rehireForm.lyDoKhongApDung || ''}
+                        onChange={(e) =>
+                          setRehireForm({
+                            ...rehireForm,
+                            lyDoKhongApDung: e.target.value,
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">Đủ điều kiện (Tự ứng tuyển)</option>
+                        <option value="Sa thải">Sa thải</option>
+                        <option value="Công ty không ký hợp đồng tiếp">Công ty không ký hợp đồng tiếp</option>
+                        <option value="Vi phạm quy định công ty">Vi phạm quy định công ty</option>
+                        <option value="Đang hưởng Thưởng giới thiệu">Đang hưởng Thưởng giới thiệu</option>
+                      </select>
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
@@ -3499,9 +4304,26 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                         type="text"
                         list="housing-phongs-list"
                         value={housingForm.phong}
-                        onChange={(e) =>
-                          setHousingForm({ ...housingForm, phong: e.target.value })
-                        }
+                        onChange={(e) => {
+                          const nextPhong = e.target.value;
+                          const matchedPol = matchBestEffectivePolicy(policies, 'ho_tro_nha_tro', {
+                            chucVu: housingForm.chucVu,
+                            congViec: housingForm.congViec,
+                            phong: nextPhong,
+                            ban: housingForm.ban,
+                            khoi: housingForm.khoi,
+                          });
+                          const nextMuc =
+                            matchedPol?.mucHoTroThangMacDinh ??
+                            parseDefaultAmountFromPolicy(matchedPol, housingForm.mucHoTroThang || 500000);
+                          const months = Number(housingForm.soThangHoTro) || 12;
+                          setHousingForm({
+                            ...housingForm,
+                            phong: nextPhong,
+                            mucHoTroThang: nextMuc,
+                            tongHoTro: nextMuc * months,
+                          });
+                        }}
                         placeholder="Chọn hoặc nhập tên phòng"
                         className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none focus:border-[#1a73e8]"
                       />
@@ -3620,6 +4442,94 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-teal-50/50 border border-teal-200 rounded-xl p-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Khoảng cách từ nhà đến nơi làm việc (km)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={housingForm.khoangCachKm ?? 30}
+                        onChange={(e) =>
+                          setHousingForm({
+                            ...housingForm,
+                            khoangCachKm: e.target.value === '' ? undefined : Number(e.target.value),
+                          })
+                        }
+                        placeholder="≥ 30 km"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono outline-none focus:border-[#1a73e8]"
+                      />
+                    </div>
+                    <div className="flex items-end pb-1.5">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={housingForm.dangThueTro !== false}
+                          onChange={(e) =>
+                            setHousingForm({
+                              ...housingForm,
+                              dangThueTro: e.target.checked,
+                            })
+                          }
+                          className="rounded border-slate-300 text-teal-600"
+                        />
+                        <span>Nhân sự đang thuê trọ</span>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Điều kiện loại trừ (nếu có)
+                      </label>
+                      <select
+                        value={housingForm.lyDoKhongApDung || ''}
+                        onChange={(e) =>
+                          setHousingForm({
+                            ...housingForm,
+                            lyDoKhongApDung: e.target.value,
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#1a73e8]"
+                      >
+                        <option value="">Đủ điều kiện (Đang làm việc)</option>
+                        <option value="Đang tạm hoãn hợp đồng">Đang tạm hoãn hợp đồng</option>
+                        <option value="Đang xin nghỉ dài ngày">Đang xin nghỉ dài ngày</option>
+                        <option value="Số công dưới 15 công/tháng">Số công dưới 15 công/tháng</option>
+                        <option value="Nghỉ việc trước kỳ chi trả">Nghỉ việc trước kỳ chi trả</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const matchedPol = matchBestEffectivePolicy(policies, 'ho_tro_nha_tro', {
+                      chucVu: housingForm.chucVu,
+                      congViec: housingForm.congViec,
+                      phong: housingForm.phong,
+                      ban: housingForm.ban,
+                      khoi: housingForm.khoi,
+                    });
+                    const elig = evaluateHousingEligibility({
+                      phong: housingForm.phong,
+                      congViec: housingForm.congViec,
+                      chucVu: housingForm.chucVu,
+                      ngayVaoLam: housingForm.ngayVaoLam,
+                      khoangCachKm: housingForm.khoangCachKm,
+                      dangThueTro: housingForm.dangThueTro,
+                      lyDoKhongApDung: housingForm.lyDoKhongApDung,
+                      policy: matchedPol,
+                    });
+                    return !elig.eligible ? (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          {elig.warnings.map((w, idx) => (
+                            <div key={idx}>{w}</div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null;
+                  })()}
+
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">Từ ngày</label>
@@ -3631,7 +4541,7 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
                             tuNgay: val,
                             denNgay: addDaysIso(
                               val,
-                              (Number(housingForm.soThangHoTro) || 3) * 30
+                              (Number(housingForm.soThangHoTro) || 12) * 30
                             ),
                           })
                         }

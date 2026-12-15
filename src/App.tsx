@@ -1119,37 +1119,6 @@ export default function App() {
             )}
 
             <fieldset disabled={draftBusy || isSaving} className="min-w-0 space-y-4 px-8 py-6 rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:shadow-lg">
-            {/* Thanh Lưu tạm & Tiếp tục trên thiết bị khác */}
-            <IntakeDraftBar
-              busy={draftBusy}
-              disabled={uploaderBusy || isSaving}
-              completed={draftCompleted}
-              status={draftStatus}
-              activeId={activeDraft?.id}
-              savedAt={draftSavedAt}
-              drafts={drafts}
-              error={draftError}
-              onSave={() => void saveDraft()}
-              onRefresh={() => void refreshDrafts(false)}
-              onOpen={(draft) => void openDraft(draft)}
-              onDiscard={(draft) => void discardDraft(draft)}
-              onNew={() => {
-                setImages([]);
-                setExtractedData(null);
-                setBatchEmployees([]);
-                setEmployeeGroups([]);
-                setSingleIntakeInfo({});
-                setActiveDraft(null);
-                setDraftSavedAt('');
-                setDraftCompleted(false);
-                setDraftStatus('');
-                setDraftError('');
-                setDraftFormState(undefined);
-                setFormGeneration((previous) => previous + 1);
-                setCurrentSopStep(1);
-              }}
-            />
-
             {/* Thanh tiến trình SOP 3 Bước */}
             <SopProgressHeader
               currentStep={currentSopStep}
@@ -1178,6 +1147,38 @@ export default function App() {
                   existingRecords={records}
                   transferredCandidate={transferredCandidate}
                   onClearTransferredCandidate={() => setTransferredCandidate(null)}
+                  draftBar={
+                    <IntakeDraftBar
+                      inline
+                      busy={draftBusy}
+                      disabled={uploaderBusy || isSaving}
+                      completed={draftCompleted}
+                      status={draftStatus}
+                      activeId={activeDraft?.id}
+                      savedAt={draftSavedAt}
+                      drafts={drafts}
+                      error={draftError}
+                      onSave={() => void saveDraft()}
+                      onRefresh={() => void refreshDrafts(false)}
+                      onOpen={(draft) => void openDraft(draft)}
+                      onDiscard={(draft) => void discardDraft(draft)}
+                      onNew={() => {
+                        setImages([]);
+                        setExtractedData(null);
+                        setBatchEmployees([]);
+                        setEmployeeGroups([]);
+                        setSingleIntakeInfo({});
+                        setActiveDraft(null);
+                        setDraftSavedAt('');
+                        setDraftCompleted(false);
+                        setDraftStatus('');
+                        setDraftError('');
+                        setDraftFormState(undefined);
+                        setFormGeneration((previous) => previous + 1);
+                        setCurrentSopStep(1);
+                      }}
+                    />
+                  }
                   onProceedToStep2WithBatch={(list) => {
                     setDraftFormState(undefined);
                     setImages(employeeGroups.flatMap(group => group.documents));
@@ -1232,6 +1233,38 @@ export default function App() {
                   organizationHierarchy={organizationHierarchy}
                   intakeInfo={singleIntakeInfo}
                   onIntakeInfoChange={(updates) => setSingleIntakeInfo(previous => ({...previous, ...updates}))}
+                  draftBar={
+                    <IntakeDraftBar
+                      inline
+                      busy={draftBusy}
+                      disabled={uploaderBusy || isSaving}
+                      completed={draftCompleted}
+                      status={draftStatus}
+                      activeId={activeDraft?.id}
+                      savedAt={draftSavedAt}
+                      drafts={drafts}
+                      error={draftError}
+                      onSave={() => void saveDraft()}
+                      onRefresh={() => void refreshDrafts(false)}
+                      onOpen={(draft) => void openDraft(draft)}
+                      onDiscard={(draft) => void discardDraft(draft)}
+                      onNew={() => {
+                        setImages([]);
+                        setExtractedData(null);
+                        setBatchEmployees([]);
+                        setEmployeeGroups([]);
+                        setSingleIntakeInfo({});
+                        setActiveDraft(null);
+                        setDraftSavedAt('');
+                        setDraftCompleted(false);
+                        setDraftStatus('');
+                        setDraftError('');
+                        setDraftFormState(undefined);
+                        setFormGeneration((previous) => previous + 1);
+                        setCurrentSopStep(1);
+                      }}
+                    />
+                  }
                 />
               </div>
             )}
