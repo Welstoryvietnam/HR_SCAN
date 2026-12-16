@@ -42,6 +42,8 @@ interface HeaderProps {
   onLogout: () => void;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
+  mobileMenuOpen?: boolean;
+  onToggleMobileMenu?: () => void;
   onNavigateToHealthTracking?: () => void;
   onNavigate?: (tab: string, subTab?: string) => void;
 }
@@ -72,6 +74,8 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
   sidebarCollapsed,
   onToggleSidebar,
+  mobileMenuOpen = false,
+  onToggleMobileMenu,
   onNavigateToHealthTracking,
   onNavigate,
 }) => {
@@ -365,10 +369,10 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs h-16">
+    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs h-14 sm:h-16 w-full">
       {/* Banner thông báo đẩy trực tiếp trên màn hình khi có ứng viên đăng ký KSK mới */}
       {livePopupAlert && (
-        <div className="fixed top-20 right-4 z-50 max-w-sm w-full bg-white border-2 border-teal-500 rounded-2xl shadow-2xl p-4 animate-in slide-in-from-right duration-300">
+        <div className="fixed top-16 sm:top-20 inset-x-3 sm:inset-x-auto sm:right-4 z-50 sm:max-w-sm sm:w-full bg-white border-2 border-teal-500 rounded-2xl shadow-2xl p-3.5 sm:p-4 animate-in slide-in-from-right duration-300">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
               <BellRing className="w-5 h-5 animate-bounce" />
@@ -417,13 +421,24 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
+      <div className="w-full max-w-full mx-auto px-2.5 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-2">
         {/* Logo & Sidebar Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+          {/* Mobile Drawer Toggle (< md) */}
+          <button
+            type="button"
+            onClick={() => (onToggleMobileMenu ? onToggleMobileMenu() : onToggleSidebar())}
+            className="md:hidden p-1.5 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition cursor-pointer shrink-0"
+            title={mobileMenuOpen ? t('header.collapseMenu') : t('header.expandMenu')}
+          >
+            {mobileMenuOpen ? <PanelLeftClose className="w-5 h-5" /> : <PanelLeftOpen className="w-5 h-5" />}
+          </button>
+
+          {/* Desktop Sidebar Toggle (>= md) */}
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition cursor-pointer"
+            className="hidden md:inline-flex p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition cursor-pointer shrink-0"
             title={sidebarCollapsed ? t('header.expandMenu') : t('header.collapseMenu')}
           >
             {sidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
@@ -432,17 +447,17 @@ export const Header: React.FC<HeaderProps> = ({
           <img
             src="/assets/welstory-w-logo.png"
             alt="Welstory Vietnam"
-            className="h-8 w-auto shrink-0 object-contain"
+            className="h-7 sm:h-8 w-auto shrink-0 object-contain"
           />
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight whitespace-nowrap">
+          <div className="hidden sm:block min-w-0">
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">
               HR Workspace
             </h1>
           </div>
         </div>
 
         {/* Notification Bell, Language Switcher, User Profile & Logout Action */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <LanguageFlagSelector variant="header" />
 
           {/* CHUÔNG THÔNG BÁO ĐẨY KHÁM SỨC KHỎE (ĐỒNG BỘ CLOUD FIRESTORE) */}
@@ -453,7 +468,7 @@ export const Header: React.FC<HeaderProps> = ({
                 setBellOpen(prev => !prev);
                 void syncNotificationsFromCloud(false);
               }}
-              className={`relative p-2 rounded-xl border transition cursor-pointer flex items-center gap-1.5 ${
+              className={`relative p-1.5 sm:p-2 rounded-xl border transition cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 unreadCount > 0
                   ? 'bg-teal-50 border-teal-300 text-teal-700 hover:bg-teal-100 shadow-2xs'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -469,7 +484,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {t('header.healthNotifBtn')}
               </span>
               {unreadCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[11px] font-extrabold text-white bg-rose-600 rounded-full shadow-2xs">
+                <span className="inline-flex items-center justify-center min-w-[18px] sm:min-w-[20px] h-4.5 sm:h-5 px-1 sm:px-1.5 text-[10px] sm:text-[11px] font-extrabold text-white bg-rose-600 rounded-full shadow-2xs">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -477,7 +492,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Dropdown danh sách thông báo */}
             {bellOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-15 sm:top-auto sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                 {/* Header của Chuông */}
                 <div className="p-3.5 bg-gradient-to-r from-teal-700 to-emerald-700 text-white">
                   <div className="flex items-center justify-between">
@@ -696,9 +711,9 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          <div className="flex items-center gap-2 p-1 sm:px-3 sm:py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
             <div
-              className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs text-white ${
+              className={`w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 ${
                 isAdmin ? 'bg-purple-600' : 'bg-sky-600'
               }`}
             >
@@ -749,7 +764,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold transition cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold transition cursor-pointer shadow-2xs shrink-0"
             title={t('header.logoutTooltip')}
           >
             <LogOut className="w-4 h-4" />

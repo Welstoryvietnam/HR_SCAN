@@ -1,10 +1,11 @@
 import type { BatchEmployeeDraft, EmployeeDocumentGroup, DocumentExtractionResult } from '../types';
+import { formatVietnameseNameTitleCase } from './dateFormat';
 export const documentKey = (group:EmployeeDocumentGroup) => 'ocr-v11:'+JSON.stringify(group.documents.map(doc=>[doc.id,doc.docType,doc.base64Data.length]));
 export function prepareEmployees(groups:EmployeeDocumentGroup[],previous:BatchEmployeeDraft[]):BatchEmployeeDraft[] {
   return groups.map(group=>{
     const old = previous.find(employee=>employee.id===group.id);
     const unchanged = old?.extractionDocumentKey === documentKey(group);
-    return {...{id:group.id,hoVaTen:group.label.toUpperCase(),ngaySinh:'',gioiTinh:'',soCCCD:'',queQuan:'',diaChiThuongTru:'',soDienThoai:''},...old,
+    return {...{id:group.id,hoVaTen:formatVietnameseNameTitleCase(group.label),ngaySinh:'',gioiTinh:'',soCCCD:'',queQuan:'',diaChiThuongTru:'',soDienThoai:''},...old,
       id:group.id,soTaiLieuDinhKem:group.documents.length,extractionStatus:unchanged && old?.extractionStatus==='success' ? 'success' : 'waiting',
       aiVisionExtracted:unchanged ? old?.aiVisionExtracted : false};
   });

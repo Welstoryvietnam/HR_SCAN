@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   UserMinus,
   GraduationCap,
+  X,
 } from 'lucide-react';
 import { AppTab } from './Header';
 import { HealthSubTab } from './HealthCheckStandardsManager';
@@ -51,6 +52,8 @@ interface SidebarProps {
   recordsCount: number;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -69,7 +72,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   recordsCount,
   sidebarCollapsed,
   onToggleSidebar,
+  mobileOpen = false,
+  onCloseMobile,
 }) => {
+  const effectiveCollapsed = mobileOpen ? false : sidebarCollapsed;
   const { t } = useLanguage();
   const isAdmin = currentUser.role === 'admin';
   const isMedicalStaff = !isAdmin && currentUser.hrmRole === 'nhan_vien_y_te';
@@ -84,38 +90,71 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isUploadGroup = ['upload', 'records', 'salary'].includes(activeTab);
 
+  const handleSelectLeafTab = (tab: AppTab) => {
+    onTabChange(tab);
+    onCloseMobile?.();
+  };
+
+  const handleSelectGroupTab = (tab: AppTab, alreadyInGroup: boolean) => {
+    onTabChange(tab);
+    if (alreadyInGroup) {
+      onCloseMobile?.();
+    }
+  };
+
   const handleSelectHealthSubTab = (sub: HealthSubTab) => {
     onTabChange('health');
     onHealthSubTabChange(sub);
+    onCloseMobile?.();
   };
 
   const handleSelectBenefitsSubTab = (sub: RecruitmentBenefitSubTab) => {
     onTabChange('benefits');
     onBenefitsSubTabChange(sub);
+    onCloseMobile?.();
   };
 
   const handleSelectLaborLawSubTab = (sub: LaborLawSubTab) => {
     onTabChange('labor_law');
     onLaborLawSubTabChange(sub);
+    onCloseMobile?.();
   };
 
   return (
-    <aside
-      className={`bg-white border-r border-slate-200 transition-all duration-300 flex flex-col shrink-0 select-none ${
-        sidebarCollapsed ? 'w-20' : 'w-68'
-      }`}
-    >
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-2xs md:hidden animate-fade-in"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[82vw] shadow-2xl transform transition-transform duration-200 md:static md:z-auto md:max-w-none md:shadow-none md:translate-x-0 md:transition-all md:duration-300 bg-white border-r border-slate-200 flex flex-col shrink-0 select-none ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        } ${sidebarCollapsed ? 'md:w-20' : 'md:w-68'}`}
+      >
       {/* Toggle Button at top of sidebar */}
       <div className="p-3 border-b border-slate-100 flex items-center justify-between">
-        {!sidebarCollapsed && (
+        {!effectiveCollapsed && (
           <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase px-2">
             {t('sidebar.menuTitle')}
           </span>
         )}
+        {/* Close drawer button on mobile */}
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          className="md:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer ml-auto"
+          title={t('sidebar.collapse')}
+        >
+          <X className="w-5 h-5" />
+        </button>
+        {/* Collapse/Expand button on desktop */}
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer mx-auto"
+          className="hidden md:inline-flex p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer mx-auto"
           title={sidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
         >
           {sidebarCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
@@ -129,7 +168,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>
           <button
             type="button"
-            onClick={() => onTabChange('health')}
+            onClick={() => handleSelectGroupTab('health', activeTab === 'health')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
               activeTab === 'health'
                 ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -138,11 +177,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title={t('sidebar.health')}
           >
             <Stethoscope className={`w-5 h-5 shrink-0 ${activeTab === 'health' ? 'text-teal-300' : 'text-teal-600'}`} />
-            {!sidebarCollapsed && <span className="truncate">{t('sidebar.health')}</span>}
+            {!effectiveCollapsed && <span className="truncate">{t('sidebar.health')}</span>}
           </button>
 
           {/* Sub-menu items for Quản Lý & Tiêu Chuẩn KSK when expanded */}
-          {!sidebarCollapsed && activeTab === 'health' && (
+          {!effectiveCollapsed && activeTab === 'health' && (
             <div className="pl-4 pt-1.5 space-y-1 animate-fade-in border-l-2 border-blue-100 ml-4 my-1">
               {(isAdmin || isRecruiter) && (
                 <button
@@ -272,7 +311,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div>
             <button
               type="button"
-              onClick={() => onTabChange('records')}
+              onClick={() => handleSelectLeafTab('records')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
                 activeTab === 'records'
                   ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -282,9 +321,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <FileSpreadsheet className={`w-5 h-5 shrink-0 ${activeTab === 'records' ? 'text-white' : 'text-emerald-600'}`} />
-                {!sidebarCollapsed && <span className="truncate">{t('sidebar.onboarding.recordsAdmin')}</span>}
+                {!effectiveCollapsed && <span className="truncate">{t('sidebar.onboarding.recordsAdmin')}</span>}
               </div>
-              {!sidebarCollapsed && (
+              {!effectiveCollapsed && (
                 <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'records' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`}>
                   {recordsCount}
                 </span>
@@ -296,7 +335,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div>
             <button
               type="button"
-              onClick={() => onTabChange('upload')}
+              onClick={() => handleSelectGroupTab('upload', isUploadGroup)}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
                 isUploadGroup
                   ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -305,15 +344,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title={t('sidebar.onboarding')}
             >
               <UploadCloud className={`w-5 h-5 shrink-0 ${isUploadGroup ? 'text-white' : 'text-blue-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">{t('sidebar.onboarding')}</span>}
+              {!effectiveCollapsed && <span className="truncate">{t('sidebar.onboarding')}</span>}
             </button>
 
             {/* Sub-menu items for Upload group when expanded */}
-            {!sidebarCollapsed && isUploadGroup && (
+            {!effectiveCollapsed && isUploadGroup && (
               <div className="pl-4 pt-1.5 space-y-1 animate-fade-in border-l-2 border-blue-100 ml-4 my-1">
                 <button
                   type="button"
-                  onClick={() => onTabChange('upload')}
+                  onClick={() => handleSelectLeafTab('upload')}
                   className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     activeTab === 'upload'
                       ? 'bg-blue-50 text-blue-700 font-bold'
@@ -326,7 +365,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onTabChange('records')}
+                  onClick={() => handleSelectLeafTab('records')}
                   className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     activeTab === 'records'
                       ? 'bg-blue-50 text-blue-700 font-bold'
@@ -344,7 +383,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onTabChange('salary')}
+                  onClick={() => handleSelectLeafTab('salary')}
                   className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     activeTab === 'salary'
                       ? 'bg-blue-50 text-blue-700 font-bold'
@@ -364,7 +403,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div>
             <button
               type="button"
-              onClick={() => onTabChange('benefits')}
+              onClick={() => handleSelectGroupTab('benefits', activeTab === 'benefits')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
                 activeTab === 'benefits'
                   ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -373,10 +412,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title={t('sidebar.benefits')}
             >
               <Gift className={`w-5 h-5 shrink-0 ${activeTab === 'benefits' ? 'text-amber-300' : 'text-amber-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">{t('sidebar.benefits')}</span>}
+              {!effectiveCollapsed && <span className="truncate">{t('sidebar.benefits')}</span>}
             </button>
 
-            {!sidebarCollapsed && activeTab === 'benefits' && (
+            {!effectiveCollapsed && activeTab === 'benefits' && (
               <div className="pl-4 pt-1.5 space-y-1 animate-fade-in border-l-2 border-blue-100 ml-4 my-1">
                 <button
                   type="button"
@@ -458,7 +497,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>
           <button
             type="button"
-            onClick={() => onTabChange('labor_law')}
+            onClick={() => handleSelectGroupTab('labor_law', activeTab === 'labor_law')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
               activeTab === 'labor_law'
                 ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -467,10 +506,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title={t('sidebar.laborLaw')}
           >
             <Scale className={`w-5 h-5 shrink-0 ${activeTab === 'labor_law' ? 'text-amber-300' : 'text-emerald-600'}`} />
-            {!sidebarCollapsed && <span className="truncate">{t('sidebar.laborLaw')}</span>}
+            {!effectiveCollapsed && <span className="truncate">{t('sidebar.laborLaw')}</span>}
           </button>
 
-          {!sidebarCollapsed && activeTab === 'labor_law' && (
+          {!effectiveCollapsed && activeTab === 'labor_law' && (
             <div className="pl-4 pt-1.5 space-y-1 animate-fade-in border-l-2 border-blue-100 ml-4 my-1">
               <button
                 type="button"
@@ -516,7 +555,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>
           <button
             type="button"
-            onClick={() => onTabChange('exit_interview')}
+            onClick={() => handleSelectLeafTab('exit_interview')}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
               activeTab === 'exit_interview'
                 ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -526,9 +565,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <div className="flex items-center gap-3 min-w-0">
               <UserMinus className={`w-5 h-5 shrink-0 ${activeTab === 'exit_interview' ? 'text-amber-300' : 'text-rose-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">{t('sidebar.exitInterview')}</span>}
+              {!effectiveCollapsed && <span className="truncate">{t('sidebar.exitInterview')}</span>}
             </div>
-            {!sidebarCollapsed && (
+            {!effectiveCollapsed && (
               <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'exit_interview' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
                 {t('sidebar.exitInterview.badge')}
               </span>
@@ -542,7 +581,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>
           <button
             type="button"
-            onClick={() => onTabChange('training')}
+            onClick={() => handleSelectLeafTab('training')}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
               activeTab === 'training'
                 ? 'bg-[#1a73e8] text-white shadow-sm'
@@ -552,9 +591,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <div className="flex items-center gap-3 min-w-0">
               <GraduationCap className={`w-5 h-5 shrink-0 ${activeTab === 'training' ? 'text-amber-300' : 'text-blue-600'}`} />
-              {!sidebarCollapsed && <span className="truncate">{t('sidebar.training')}</span>}
+              {!effectiveCollapsed && <span className="truncate">{t('sidebar.training')}</span>}
             </div>
-            {!sidebarCollapsed && (
+            {!effectiveCollapsed && (
               <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${activeTab === 'training' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
                 {t('sidebar.training.badge')}
               </span>
@@ -568,7 +607,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <>
             <button
               type="button"
-              onClick={() => onTabChange('organization')}
+              onClick={() => handleSelectLeafTab('organization')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
                 activeTab === 'organization'
                   ? 'bg-blue-50 text-blue-700 font-bold shadow-2xs'
@@ -578,9 +617,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Building2 className="w-5 h-5 text-purple-600 shrink-0" />
-                {!sidebarCollapsed && <span className="truncate">{t('sidebar.organization')}</span>}
+                {!effectiveCollapsed && <span className="truncate">{t('sidebar.organization')}</span>}
               </div>
-              {!sidebarCollapsed && (
+              {!effectiveCollapsed && (
                 <span className="text-[10px] bg-purple-100 text-purple-700 font-bold px-1.5 py-0.2 rounded shrink-0">
                   {t('role.admin')}
                 </span>
@@ -589,7 +628,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             <button
               type="button"
-              onClick={() => onTabChange('users')}
+              onClick={() => handleSelectLeafTab('users')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
                 activeTab === 'users'
                   ? 'bg-blue-50 text-blue-700 font-bold shadow-2xs'
@@ -599,9 +638,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <UserCog className="w-5 h-5 text-rose-600 shrink-0" />
-                {!sidebarCollapsed && <span className="truncate">{t('sidebar.users')}</span>}
+                {!effectiveCollapsed && <span className="truncate">{t('sidebar.users')}</span>}
               </div>
-              {!sidebarCollapsed && (
+              {!effectiveCollapsed && (
                 <span className="text-[10px] bg-purple-100 text-purple-700 font-bold px-1.5 py-0.2 rounded shrink-0">
                   {t('role.admin')}
                 </span>
@@ -610,6 +649,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </>
         )}
       </nav>
-    </aside>
+      </aside>
+    </>
   );
 };

@@ -12,7 +12,7 @@ import { isKskRegVisibleToUser } from '../utils/healthCheckStepLock';
 import { optimizeImageFile } from '../utils/imageOptimizer';
 import { extractOCRGroup } from '../utils/ocrClient';
 import { checkGroupDuplicateCCCD, normalizeCCCD } from '../utils/duplicateCheck';
-import { formatDateDDMMYYYY, formatPermanentAddressExport, normalizeNoiCap } from '../utils/dateFormat';
+import { formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase, normalizeNoiCap } from '../utils/dateFormat';
 import { applyVneidHouseholdRule } from '../utils/household';
 import {
   DOC_TYPE_OPTIONS,
@@ -107,7 +107,7 @@ const kskCandidateToForm = (reg: RecruitmentHealthRegItem): Step1EmployeeForm =>
     }
   };
 
-  setIfVal('hoVaTen', (reg.hoVaTen || '').toUpperCase());
+  setIfVal('hoVaTen', formatVietnameseNameTitleCase(reg.hoVaTen));
   setIfVal('soCCCD', normalizeCCCD(reg.soCCCD) || reg.soCCCD);
   const dob = formatDateDDMMYYYY(reg.ngaySinh);
   if (dob) {
@@ -628,7 +628,7 @@ export function DocumentUploader({
 
       if (reply.ok && reply.data?.success && reply.data.data) {
         const d = reply.data.data;
-        const ocrName = (d.hoVaTen || d.hoTen || '').trim().toUpperCase();
+        const ocrName = formatVietnameseNameTitleCase(d.hoVaTen || d.hoTen || '');
         const ocrCCCD = normalizeCCCD(d.soCCCD) || (d.soCCCD || '').trim();
         const ocrDob = formatDateDDMMYYYY(d.ngaySinh);
         const ocrCap = formatDateDDMMYYYY(d.ngayCap || d.ngayCapCCCD);
@@ -1091,7 +1091,7 @@ export function DocumentUploader({
   return (
     <div className="space-y-5">
       {/* KHỐI TRÊN: LẤY DỮ LIỆU KSK HÀNG LOẠT & KHUNG UPLOAD RIÊNG CHO TỪNG NHÂN VIÊN */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
           <div>
             <div className="flex flex-wrap items-center gap-2">

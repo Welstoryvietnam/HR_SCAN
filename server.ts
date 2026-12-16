@@ -22,6 +22,7 @@ import { extractEmployeeWithGeminiVision } from './backend/fastGeminiOCR.js';
 import { recordStore, personnelFields, firestoreConfigured, StorageError } from "./backend/recordStore.js";
 import { draftStore } from './backend/draftStore.js';
 import { normalizeHouseholdMembers } from './src/utils/household.js';
+import { formatVietnameseNameTitleCase } from './src/utils/dateFormat.js';
 import { createSession, readSession } from "./backend/session.js";
 import { DEFAULT_ORGANIZATION_HIERARCHY } from "./src/data/organizationHierarchy.js";
 import {
@@ -1779,7 +1780,7 @@ app.post('/api/integrations/zalo/health-check/inbox', async (req, res) => {
       return;
     }
     const body = req.body || {};
-    const hoVaTen = String(body.hoVaTen || '').trim();
+    const hoVaTen = formatVietnameseNameTitleCase(body.hoVaTen);
     const soCCCD = String(body.soCCCD || '').trim();
     const ngaySinh = String(body.ngaySinh || '').trim();
     const ngayCap = String(body.ngayCap || body.ngayCapCCCD || '').trim();
@@ -4024,7 +4025,7 @@ function buildPersonnelRecord(body: any, userEmail: string) {
     nguoiNhap:userAccounts.find(account => account.email.toLowerCase() === userEmail)?.fullName || userEmail,
     aiVisionExtracted:body.aiVisionExtracted === true && body.extractionMethod!=='ocr',
     extractionMethod:body.extractionMethod==='ocr' ? 'ocr' : body.extractionMethod==='vision' ? 'vision' : 'manual',
-    hoVaTen: String(hoVaTen).toUpperCase().trim(),
+    hoVaTen: formatVietnameseNameTitleCase(hoVaTen),
     ngaySinh: ngaySinh || "",
     gioiTinh: gioiTinh || "Nam",
     soCCCD: String(soCCCD).trim(),

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOCRProfile } from '../backend/ocrProfile';
+import { formatVietnameseNameTitleCase } from '../src/utils/dateFormat';
 
 test('parseOCRProfile nhận diện số CCCD 12 số có khoảng trắng từ Tesseract OCR', () => {
   const result = parseOCRProfile([
@@ -92,4 +93,11 @@ test('parseOCRProfile lấy Nơi đăng ký khai sinh ở mặt sau thẻ CĂN C
   assert.equal(result.ngayCap, '08/07/2025');
   assert.equal(result.ngayHetHanCCCD, '22/08/2032');
   assert.equal(result.nguyenQuan, 'Tân Thành, Thái Nguyên');
+});
+
+test('formatVietnameseNameTitleCase chuyển họ tên IN HOA tiếng Việt sang viết hoa chữ cái đầu', () => {
+  assert.equal(formatVietnameseNameTitleCase('TRẦN VĂN THẮNG'), 'Trần Văn Thắng');
+  assert.equal(formatVietnameseNameTitleCase('ĐẶNG THỊ ĐÀO'), 'Đặng Thị Đào');
+  assert.equal(formatVietnameseNameTitleCase('  nông   thị  QUYÊN  '), 'Nông Thị Quyên');
+  assert.equal(formatVietnameseNameTitleCase(''), '');
 });

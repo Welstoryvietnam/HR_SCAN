@@ -13,7 +13,7 @@ import {
   findSystemDuplicateCCCD,
   normalizeCCCD,
 } from '../utils/duplicateCheck';
-import { formatDateDDMMYYYY, formatPermanentAddressExport } from '../utils/dateFormat';
+import { formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase } from '../utils/dateFormat';
 import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   AlertTriangle,
@@ -206,7 +206,7 @@ export const step1FormToDraft = (
 ): BatchEmployeeDraft => ({
   ...(existingDraft || {}),
   id: group.id,
-  hoVaTen: form.hoVaTen.trim().toUpperCase(),
+  hoVaTen: formatVietnameseNameTitleCase(form.hoVaTen),
   soCCCD: normalizeCCCD(form.soCCCD) || form.soCCCD.trim(),
   ngaySinh: form.ngaySinh.trim(),
   gioiTinh: form.gioiTinh || 'Nam',
@@ -546,9 +546,15 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               <input
                 type="text"
                 value={activeForm.hoVaTen}
-                onChange={(e) => onUpdateForm({ hoVaTen: e.target.value.toUpperCase() })}
-                placeholder="VD: NGUYỄN VĂN AN"
-                className={inputClass(isFieldFlagged(['họ tên', 'họ và tên'], activeForm.hoVaTen), 'font-semibold uppercase')}
+                onChange={(e) => onUpdateForm({ hoVaTen: e.target.value })}
+                onBlur={(e) => {
+                  const formatted = formatVietnameseNameTitleCase(e.target.value);
+                  if (formatted !== e.target.value) {
+                    onUpdateForm({ hoVaTen: formatted });
+                  }
+                }}
+                placeholder="VD: Nguyễn Văn An"
+                className={inputClass(isFieldFlagged(['họ tên', 'họ và tên'], activeForm.hoVaTen), 'font-semibold')}
               />
             </div>
 

@@ -429,7 +429,7 @@ export const LaborLawManager: React.FC<LaborLawManagerProps> = ({
       )}
 
       {/* TOP HEADER BANNER */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#1e3c72] via-[#1a56b0] to-[#1a73e8] text-white p-5 sm:p-6 shadow-md border border-blue-800/40">
+      <div className="rounded-2xl bg-gradient-to-r from-[#1e3c72] via-[#1a56b0] to-[#1a73e8] text-white p-3.5 sm:p-6 shadow-md border border-blue-800/40">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">

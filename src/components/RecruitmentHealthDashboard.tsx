@@ -712,7 +712,7 @@ export const RecruitmentHealthDashboard: React.FC<RecruitmentHealthDashboardProp
   return (
     <section
       aria-label="Dashboard khám sức khỏe tuyển dụng"
-      className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5 animate-fade-in"
+      className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3 sm:p-6 space-y-5 animate-fade-in"
     >
       {/* Header & Outcome Summary */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-200 pb-4">

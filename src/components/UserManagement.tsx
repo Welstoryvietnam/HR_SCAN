@@ -943,7 +943,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) =
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-6">
+    <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-6 shadow-xs space-y-6">
       {/* Notifications */}
       {notification && (
         <div

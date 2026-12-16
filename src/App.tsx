@@ -149,6 +149,7 @@ export default function App() {
       return false;
     }
   });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -931,22 +932,26 @@ export default function App() {
     currentUser.hrmRole === 'truong_nhom_cnb';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col font-sans">
       {/* Top Header Bar */}
       <Header
         currentUser={currentUser}
         onLogout={handleLogout}
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
+        mobileMenuOpen={mobileMenuOpen}
+        onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
         onNavigateToHealthTracking={() => {
           setActiveTab('health');
           setHealthSubTab('tuyen_dung_theo_doi');
+          setMobileMenuOpen(false);
         }}
         onNavigate={(tab, subTab) => {
           setActiveTab(tab as AppTab);
           if (tab === 'health' && subTab) {
             setHealthSubTab(subTab as HealthSubTab);
           }
+          setMobileMenuOpen(false);
         }}
       />
 
@@ -971,7 +976,7 @@ export default function App() {
       )}
 
       {/* Main Content Layout with Collapsible Sidebar */}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 w-full">
         <Sidebar
           activeTab={activeTab}
           onTabChange={tab=>{if(uploaderBusy) {showNotification('error','Hãy tạm dừng quét trước khi chuyển màn hình.');return;}setActiveTab(tab);}}
@@ -988,9 +993,11 @@ export default function App() {
           recordsCount={records.length}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 max-w-[1720px] mx-auto p-4 sm:p-6 lg:p-8 space-y-5">
+        <main className="flex-1 w-full min-w-0 max-w-[1720px] mx-auto px-2.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-5">
         {/* BANNER NỔI BẬT: CẢNH BÁO MẤT KẾT NỐI MÁY CHỦ VÀ NÚT HÀNH ĐỘNG THỬ LẠI / NHẬP TAY */}
         {saveNetworkError && (
           <div className="rounded-xl border border-rose-300 bg-rose-50/95 p-4 shadow-md text-rose-950 space-y-3 animate-fade-in" role="alert">
@@ -1118,7 +1125,7 @@ export default function App() {
               </div>
             )}
 
-            <fieldset disabled={draftBusy || isSaving} className="min-w-0 space-y-4 px-8 py-6 rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:shadow-lg">
+            <fieldset disabled={draftBusy || isSaving} className="min-w-0 w-full space-y-4 px-3 py-3.5 sm:px-6 sm:py-5 lg:px-8 lg:py-6 rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:shadow-lg">
             {/* Thanh tiến trình SOP 3 Bước */}
             <SopProgressHeader
               currentStep={currentSopStep}

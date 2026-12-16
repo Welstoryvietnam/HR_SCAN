@@ -32,7 +32,7 @@ import { DEFAULT_JOB_POSITIONS } from '../data/jobPositionHierarchy';
 import { DEFAULT_ORGANIZATION_HIERARCHY as DEFAULT_ORGANIZATION_HIERARCHY_FALLBACK } from '../data/organizationHierarchy';
 import { RecruitmentHealthDashboard } from './RecruitmentHealthDashboard';
 import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
-import { formatDateDDMMYYYY } from '../utils/dateFormat';
+import { formatDateDDMMYYYY, formatVietnameseNameTitleCase } from '../utils/dateFormat';
 import {
   exportRecruitmentHealthExcel,
   exportRecruitmentSummaryMultiSheet,
@@ -1027,7 +1027,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       const rawNguyenQuan = String(it.nguyenQuan || it.queQuan || '').trim();
       return {
         id: `reg-zalo-${Date.now()}-${idx}`,
-        hoVaTen: String(it.hoVaTen || '').trim(),
+        hoVaTen: formatVietnameseNameTitleCase(it.hoVaTen),
         soCCCD: String(it.soCCCD || '').trim(),
         ngaySinh: toIsoDateFromDmy(it.ngaySinh),
         ngayCap: rawCap ? formatDateDDMMYYYY(rawCap) : '',
@@ -1249,7 +1249,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       if (reply.ok && reply.data?.success && reply.data.data) {
         const d = reply.data.data;
         const extracted = {
-          hoVaTen: (d.hoVaTen || d.hoTen || '').trim(),
+          hoVaTen: formatVietnameseNameTitleCase(d.hoVaTen || d.hoTen || ''),
           soCCCD: (d.soCCCD || '').replace(/\D/g, ''),
           ngaySinh: normalizeDateForInput(d.ngaySinh),
           ngayCap: formatDateToDmy(d.ngayCap || d.ngayCapCCCD),
@@ -1403,7 +1403,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
         newRegs.push({
           id: 'reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          hoVaTen: extracted.hoVaTen || `Ứng viên mới #${i + 1}`,
+          hoVaTen: formatVietnameseNameTitleCase(extracted.hoVaTen) || `Ứng viên mới #${i + 1}`,
           soCCCD: extracted.soCCCD || '',
           ngaySinh: extracted.ngaySinh || '2000-01-01',
           ngayCap: extracted.ngayCap || '',
@@ -1605,7 +1605,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
     const executeSave = () => {
       const newItem: RecruitmentHealthRegItem = {
         id: editingReg ? editingReg.id : 'reg-' + Date.now(),
-        hoVaTen: regHoVaTen.trim(),
+        hoVaTen: formatVietnameseNameTitleCase(regHoVaTen),
         soCCCD: cleanCccd,
         ngaySinh: regNgaySinh,
         ngayCap: regNgayCap.trim(),
@@ -1751,7 +1751,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
 
     const readyItems: RecruitmentHealthRegItem[] = draftRecruitmentRegs.map((r) => ({
       ...r,
-      hoVaTen: r.hoVaTen.trim(),
+      hoVaTen: formatVietnameseNameTitleCase(r.hoVaTen),
       soCCCD: (r.soCCCD || '').trim(),
       soDienThoai: r.soDienThoai || '',
       phongBanKhoi: r.phong || r.phongBanKhoi || '',
@@ -3821,7 +3821,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
           )}
 
           {/* BOTTOM: Bảng thông tin đăng ký khám sức khỏe tuyển dụng (Chỉnh sửa trực tiếp trên bảng, chỉ hiển thị Phòng) */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-5 sm:p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-3 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 md:sticky md:top-2 md:z-20 md:bg-white/95 md:backdrop-blur md:pt-1">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
@@ -4830,7 +4830,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       )}
 
       {healthSubTab === 'tuyen_dung_theo_doi' && (isAdmin || isMedicalStaff) && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5 animate-fade-in">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3 sm:p-6 space-y-5 animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <h3 className="text-base font-bold text-slate-900">Quản lý KSK tuyển dụng</h3>
             <div className="flex flex-wrap items-center gap-2">
@@ -5397,7 +5397,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       {/* BƯỚC 3 MỚI (SAU BƯỚC 2 THEO DÕI KSK TUYỂN DỤNG):
           Danh sách nhân viên đã thực hiện khám sức khỏe (bao gồm Đạt và Không đạt) */}
       {healthSubTab === 'tuyen_dung_ket_qua' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5 animate-fade-in">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3 sm:p-6 space-y-5 animate-fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2">
@@ -5839,7 +5839,7 @@ export const HealthCheckStandardsManager: React.FC<HealthCheckStandardsManagerPr
       )}
 
       {healthSubTab === 'nha_cung_cap' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6 animate-fade-in">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3 sm:p-6 space-y-6 animate-fade-in">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2.5">

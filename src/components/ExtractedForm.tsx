@@ -11,6 +11,7 @@ import { findTieuChuanLuong, DEFAULT_TIEU_CHUAN_LUONG } from '../data/tieuChuanL
 import { exportBienDongNhanSuExcel, exportBienDongNhanSuCSV } from '../utils/excelExport';
 import { exportHouseholdAppendix } from '../utils/householdExport';
 import { normalizeHouseholdMembers } from '../utils/household';
+import { formatVietnameseNameTitleCase } from '../utils/dateFormat';
 import {
   Save,
   Plus,
@@ -337,7 +338,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
     setSavedSummary(null);
     if (initialDraftState) return;
     if (initialData) {
-      setHoVaTen(initialData.hoVaTen ? initialData.hoVaTen.toUpperCase() : '');
+      setHoVaTen(initialData.hoVaTen ? formatVietnameseNameTitleCase(initialData.hoVaTen) : '');
       setNgaySinh(initialData.ngaySinh || '');
       setGioiTinh(initialData.gioiTinh || 'Nam');
       setDanToc(initialData.danToc || '');
@@ -427,7 +428,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
     userEmail,
     aiVisionExtracted:initialData?.aiVisionExtracted,
     extractionMethod:initialData?.extractionMethod,
-    hoVaTen: hoVaTen.trim().toUpperCase() || 'CHƯA ĐẶT TÊN',
+    hoVaTen: formatVietnameseNameTitleCase(hoVaTen) || 'Chưa đặt tên',
     ngaySinh,
     gioiTinh,
     danToc,
@@ -523,7 +524,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
         userEmail,
         aiVisionExtracted:emp.aiVisionExtracted,
         extractionMethod:emp.extractionMethod,
-        hoVaTen: (emp.hoVaTen || '').toUpperCase(),
+        hoVaTen: formatVietnameseNameTitleCase(emp.hoVaTen),
         ngaySinh: emp.ngaySinh || '',
         gioiTinh: emp.gioiTinh || '',
         danToc: emp.danToc || '',

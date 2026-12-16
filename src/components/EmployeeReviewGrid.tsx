@@ -62,7 +62,7 @@ export function EmployeeReviewGrid({ employees, existingRecords, onChange }: Pro
               const index = employees.findIndex(item => item.id === employee.id);
               const rowIssues = issues(employee);
               const field = (key: keyof BatchEmployeeDraft, label: string, placeholder = label) => (
-                <label className="block space-y-1"><span className="text-[10px] text-slate-500">{label}</span><input aria-label={`${label} nhân viên ${index + 1}`} value={String(employee[key] || '')} placeholder={placeholder} onChange={event => onChange(employee.id, { [key]: key === 'hoVaTen' ? event.target.value.toUpperCase() : event.target.value })} className={inputClass} /></label>
+                <label className="block space-y-1"><span className="text-[10px] text-slate-500">{label}</span><input aria-label={`${label} nhân viên ${index + 1}`} value={String(employee[key] || '')} placeholder={placeholder} onChange={event => onChange(employee.id, { [key]: event.target.value })} className={inputClass} /></label>
               );
               return <tr key={employee.id} className="align-top">
                 <td className="border-b border-slate-200 p-3 font-mono text-slate-400">{index + 1}</td>

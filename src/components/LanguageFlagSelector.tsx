@@ -109,7 +109,7 @@ export const LanguageFlagSelector: React.FC<LanguageFlagSelectorProps> = ({ vari
 
   return (
     <div
-      className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-0.5"
+      className="inline-flex items-center bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200 gap-0.5 shrink-0"
       role="group"
       aria-label={t('lang.select')}
     >
@@ -121,13 +121,13 @@ export const LanguageFlagSelector: React.FC<LanguageFlagSelectorProps> = ({ vari
             type="button"
             onClick={() => setLanguage(item.code)}
             title={`${item.nativeLabel} (${item.countryName[language]})`}
-            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-1.5 py-1 sm:px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
               isActive
                 ? 'bg-white text-blue-700 shadow-2xs ring-1 ring-slate-200'
                 : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'
             }`}
           >
-            <CountryFlagIcon code={item.code} className="w-5 h-3.5" />
+            <CountryFlagIcon code={item.code} className="w-4.5 h-3 sm:w-5 sm:h-3.5" />
             <span className="hidden lg:inline">{item.shortLabel}</span>
           </button>
         );

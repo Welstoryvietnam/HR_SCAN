@@ -1539,7 +1539,7 @@ export const RecruitmentBenefitsManager: React.FC<RecruitmentBenefitsManagerProp
       )}
 
       {/* TOP HEADER BANNER */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#1e3c72] via-[#1a56b0] to-[#1a73e8] text-white p-5 sm:p-6 shadow-md border border-blue-800/40">
+      <div className="rounded-2xl bg-gradient-to-r from-[#1e3c72] via-[#1a56b0] to-[#1a73e8] text-white p-3.5 sm:p-6 shadow-md border border-blue-800/40">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">

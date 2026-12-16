@@ -3,6 +3,7 @@ import { NhanSuRecord, TieuChuanLuongItem, KhoiNode } from '../types';
 import { DEFAULT_ORGANIZATION_HIERARCHY } from '../data/organizationHierarchy';
 import { HouseholdMembersEditor } from './HouseholdMembersEditor';
 import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
+import { formatVietnameseNameTitleCase } from '../utils/dateFormat';
 import {
   X,
   Save,
@@ -131,7 +132,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
     const finalRecord: NhanSuRecord = {
       ...formData,
-      hoVaTen: formData.hoVaTen.toUpperCase().trim(),
+      hoVaTen: formatVietnameseNameTitleCase(formData.hoVaTen),
       phuCapCoDinh: calcTongPhuCapCoDinh(),
       tongThuNhapDuKien: calcTongThuNhap(),
       luongDongBHXH: calcLuongBHXH(),

@@ -63,3 +63,21 @@ export function formatPermanentAddressExport(val?: string): string {
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
+
+/**
+ * Chuẩn hóa họ tên tiếng Việt từ IN HOA (trên CCCD/VNeID) sang viết hoa chữ cái đầu mỗi từ.
+ * VD: "TRẦN VĂN THẮNG" -> "Trần Văn Thắng", "ĐẶNG THỊ ĐÀO" -> "Đặng Thị Đào".
+ */
+export function formatVietnameseNameTitleCase(val?: string | null): string {
+  const cleaned = String(val || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned
+    .split(' ')
+    .map((word) => {
+      const lower = word.toLocaleLowerCase('vi-VN');
+      const chars = Array.from(lower);
+      if (chars.length === 0) return '';
+      return chars[0].toLocaleUpperCase('vi-VN') + chars.slice(1).join('');
+    })
+    .join(' ');
+}
