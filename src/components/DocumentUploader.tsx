@@ -12,7 +12,7 @@ import { isKskRegVisibleToUser } from '../utils/healthCheckStepLock';
 import { optimizeImageFile } from '../utils/imageOptimizer';
 import { extractOCRGroup } from '../utils/ocrClient';
 import { checkGroupDuplicateCCCD, normalizeCCCD } from '../utils/duplicateCheck';
-import { formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase, normalizeNoiCap } from '../utils/dateFormat';
+import { extractProvinceFromQueQuan, formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase, normalizeNoiCap } from '../utils/dateFormat';
 import { applyVneidHouseholdRule } from '../utils/household';
 import {
   DOC_TYPE_OPTIONS,
@@ -747,6 +747,11 @@ export function DocumentUploader({
               d.nguonDiaChi === 'VNeID' && d.queQuan
                 ? d.queQuan
                 : fillMissing('queQuan', cur.queQuan, d.queQuan),
+            noiSinh: extractProvinceFromQueQuan(
+              d.nguonDiaChi === 'VNeID' && d.queQuan
+                ? d.queQuan
+                : fillMissing('queQuan', cur.queQuan, d.queQuan) || cur.noiSinh
+            ),
             diaChiThuongTru: mergedDiaChiThuongTru,
             nguonDiaChi: cur.nguonDiaChi || d.nguonDiaChi,
             ghiChuSapNhap: fillMissing('ghiChuSapNhap', cur.ghiChuSapNhap, d.ghiChuSapNhap),

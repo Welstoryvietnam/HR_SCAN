@@ -81,3 +81,24 @@ export function formatVietnameseNameTitleCase(val?: string | null): string {
     })
     .join(' ');
 }
+
+/**
+ * Trích xuất tên Tỉnh / Thành phố (bỏ tiền tố "Tỉnh", "Thành phố", "TP.", "T.")
+ * từ trường Quê quán (sau sáp nhập theo VNeID) để điền vào trường Nơi sinh.
+ * VD: "Xã Thiện Tân, Tỉnh Lạng Sơn" -> "Lạng Sơn",
+ *     "Tỉnh Bắc Ninh" -> "Bắc Ninh",
+ *     "Thành phố Hà Nội" -> "Hà Nội".
+ */
+export function extractProvinceFromQueQuan(val?: string | null): string {
+  const cleaned = stripVneidTrailingLabels(val || '');
+  if (!cleaned) return '';
+  const parts = cleaned
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const lastPart = parts.length > 0 ? parts[parts.length - 1] : cleaned;
+  return lastPart
+    .replace(/^\s*(?:Thành\s+phố|TP\.?|Tỉnh|T\.)\s+/iu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}

@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { NhanSuRecord } from '../types';
-import { formatDateDDMMYYYY, formatPermanentAddressExport, normalizeNoiCap, stripVneidTrailingLabels } from './dateFormat';
+import { extractProvinceFromQueQuan, formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase, normalizeNoiCap, stripVneidTrailingLabels } from './dateFormat';
 
 export type ColumnColorGroup = 'navy' | 'light_blue' | 'olive_green' | 'fpt_yellow';
 
@@ -80,7 +80,7 @@ export const HR_43_COLUMNS: ColumnDefinition[] = [
     cssTextClass: 'text-white',
     width: 26,
     format: 'text',
-    getValue: (r) => (r.hoVaTen || '').toUpperCase(),
+    getValue: (r) => formatVietnameseNameTitleCase(r.hoVaTen || ''),
   },
   {
     index: 5,
@@ -797,7 +797,7 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
     r.tinhTrangHoSo || 'Đủ hồ sơ', // 2: Tình trạng hồ sơ
     r.phong || r.ban || r.khoi || '', // 3: Phòng
     r.tinhTrangHoSo || 'Mới tiếp nhận', // 4: Tình trạng hồ sơ
-    (r.hoVaTen || '').toUpperCase(), // 5: Họ và tên
+    formatVietnameseNameTitleCase(r.hoVaTen || ''), // 5: Họ và tên
     formatDateDDMMYYYY(r.ngayVaoLam), // 6: Ngày vào
     nguyenQuan, // 7: Nguyên quán\n (theo CCCD)
     queQuanVNID, // 8: Quê quán\n (sau sáp nhập)\n (lấy các trường thông tin theo VNID)
@@ -809,7 +809,7 @@ export function getBienDongRowValues(record: NhanSuRecord, index: number): (stri
     formatDateDDMMYYYY(r.ngayCap), // 14: Ngày cấp
     normalizeNoiCap(r.noiCap || ''), // 15: Nơi cấp
     formatDateDDMMYYYY(r.ngaySinh), // 16: Ngày sinh
-    stripVneidTrailingLabels(rawRec.noiSinh || r.queQuan || ''), // 17: Nơi sinh
+    extractProvinceFromQueQuan(rawRec.noiSinh || queQuanVNID || r.queQuan || ''), // 17: Nơi sinh
     r.congViecDuKien || '', // 18: Công việc
     r.chucVu || '', // 19: Chức vụ
     r.nguoiNhap || rawRec.phuTrachTD || (r.userEmail ? r.userEmail.split('@')[0] : ''), // 20: Phụ trách TD

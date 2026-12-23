@@ -11,7 +11,7 @@ import { findTieuChuanLuong, DEFAULT_TIEU_CHUAN_LUONG } from '../data/tieuChuanL
 import { exportBienDongNhanSuExcel, exportBienDongNhanSuCSV } from '../utils/excelExport';
 import { exportHouseholdAppendix } from '../utils/householdExport';
 import { normalizeHouseholdMembers } from '../utils/household';
-import { formatVietnameseNameTitleCase } from '../utils/dateFormat';
+import { extractProvinceFromQueQuan, formatVietnameseNameTitleCase } from '../utils/dateFormat';
 import {
   Save,
   Plus,
@@ -437,6 +437,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
     tinhTrangHonNhan,
     ngayCap,
     noiCap,
+    noiSinh: extractProvinceFromQueQuan(initialData?.noiSinh || queQuan),
     queQuan,
     diaChiThuongTru,
     nguonDiaChi,
@@ -533,6 +534,7 @@ export const ExtractedForm: React.FC<ExtractedFormProps> = ({
         ngayHetHanCCCD: emp.ngayHetHanCCCD || '',
         tinhTrangHonNhan: emp.tinhTrangHonNhan || '',
         noiCap: emp.noiCap || '',
+        noiSinh: extractProvinceFromQueQuan(emp.noiSinh || emp.queQuan),
         queQuan: emp.queQuan || '',
         diaChiThuongTru: emp.diaChiThuongTru || '',
         nguonDiaChi: emp.nguonDiaChi,

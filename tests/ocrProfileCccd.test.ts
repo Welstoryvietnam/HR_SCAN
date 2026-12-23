@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOCRProfile } from '../backend/ocrProfile';
-import { formatVietnameseNameTitleCase } from '../src/utils/dateFormat';
+import { extractProvinceFromQueQuan, formatVietnameseNameTitleCase } from '../src/utils/dateFormat';
 
 test('parseOCRProfile nhận diện số CCCD 12 số có khoảng trắng từ Tesseract OCR', () => {
   const result = parseOCRProfile([
@@ -100,4 +100,13 @@ test('formatVietnameseNameTitleCase chuyển họ tên IN HOA tiếng Việt san
   assert.equal(formatVietnameseNameTitleCase('ĐẶNG THỊ ĐÀO'), 'Đặng Thị Đào');
   assert.equal(formatVietnameseNameTitleCase('  nông   thị  QUYÊN  '), 'Nông Thị Quyên');
   assert.equal(formatVietnameseNameTitleCase(''), '');
+});
+
+test('extractProvinceFromQueQuan chỉ lấy tên tỉnh/thành phố làm Nơi sinh', () => {
+  assert.equal(extractProvinceFromQueQuan('Tỉnh Bắc Ninh'), 'Bắc Ninh');
+  assert.equal(extractProvinceFromQueQuan('Thành phố Hà Nội'), 'Hà Nội');
+  assert.equal(extractProvinceFromQueQuan('Xã Thiện Tân, Tỉnh Lạng Sơn'), 'Lạng Sơn');
+  assert.equal(extractProvinceFromQueQuan('Phường Dịch Vọng, TP. Hồ Chí Minh'), 'Hồ Chí Minh');
+  assert.equal(extractProvinceFromQueQuan('Xã X, Tỉnh Bà Rịa - Vũng Tàu'), 'Bà Rịa - Vũng Tàu');
+  assert.equal(extractProvinceFromQueQuan('T. Thái Nguyên'), 'Thái Nguyên');
 });

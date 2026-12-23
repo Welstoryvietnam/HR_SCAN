@@ -13,7 +13,7 @@ import {
   findSystemDuplicateCCCD,
   normalizeCCCD,
 } from '../utils/duplicateCheck';
-import { formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase } from '../utils/dateFormat';
+import { extractProvinceFromQueQuan, formatDateDDMMYYYY, formatPermanentAddressExport, formatVietnameseNameTitleCase } from '../utils/dateFormat';
 import { DateInputDDMMYYYY } from './DateInputDDMMYYYY';
 import {
   AlertTriangle,
@@ -59,6 +59,7 @@ export interface Step1EmployeeForm {
   noiCap: string;
   nguyenQuan: string;
   queQuan: string;
+  noiSinh: string;
   diaChiThuongTru: string;
   nguonDiaChi?: 'VNeID' | 'CCCD';
   ghiChuSapNhap: string;
@@ -120,6 +121,7 @@ export const createInitialStep1FormState = (): Step1EmployeeForm => ({
   noiCap: '',
   nguyenQuan: '',
   queQuan: '',
+  noiSinh: '',
   diaChiThuongTru: '',
   nguonDiaChi: undefined,
   ghiChuSapNhap: '',
@@ -163,6 +165,7 @@ export const draftToStep1Form = (draft: BatchEmployeeDraft): Step1EmployeeForm =
   noiCap: draft.noiCap || '',
   nguyenQuan: draft.nguyenQuan || '',
   queQuan: draft.queQuan || '',
+  noiSinh: draft.noiSinh || extractProvinceFromQueQuan(draft.queQuan || ''),
   diaChiThuongTru: formatPermanentAddressExport(draft.diaChiThuongTru || ''),
   nguonDiaChi: draft.nguonDiaChi,
   ghiChuSapNhap: draft.ghiChuSapNhap || '',
@@ -217,6 +220,7 @@ export const step1FormToDraft = (
   noiCap: form.noiCap.trim(),
   nguyenQuan: form.nguyenQuan.trim(),
   queQuan: form.queQuan.trim(),
+  noiSinh: form.noiSinh.trim() || extractProvinceFromQueQuan(form.queQuan),
   diaChiThuongTru: formatPermanentAddressExport(form.diaChiThuongTru.trim()),
   nguonDiaChi: form.nguonDiaChi,
   ghiChuSapNhap: form.ghiChuSapNhap.trim(),
@@ -608,8 +612,8 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
             </div>
           </div>
 
-          {/* Hàng 2: Số CCCD, Ngày cấp, Ngày hết hạn, Số điện thoại, Email cá nhân */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          {/* Hàng 2: Số CCCD, Ngày cấp, Ngày hết hạn, Nơi sinh, Số điện thoại, Email cá nhân */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
             <div>
               {renderFieldLabel('Số CCCD (12 số)', 'soCCCD', true, ['cccd', 'định danh'], activeForm.soCCCD)}
               <input
@@ -642,6 +646,23 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
                 onChange={(e) => onUpdateForm({ ngayHetHanCCCD: e.target.value })}
                 placeholder="dd/mm/yyyy hoặc Không thời hạn"
                 className={inputClass(isFieldFlagged(['hết hạn'], activeForm.ngayHetHanCCCD), 'font-mono tabular-nums')}
+              />
+            </div>
+
+            <div>
+              {renderFieldLabel('Nơi sinh', 'noiSinh', false, ['nơi sinh'], activeForm.noiSinh)}
+              <input
+                type="text"
+                value={activeForm.noiSinh}
+                onChange={(e) => onUpdateForm({ noiSinh: e.target.value })}
+                onBlur={(e) => {
+                  const normalized = extractProvinceFromQueQuan(e.target.value);
+                  if (normalized !== e.target.value) {
+                    onUpdateForm({ noiSinh: normalized });
+                  }
+                }}
+                placeholder="VD: Bắc Ninh, Hà Nội..."
+                className={inputClass(false)}
               />
             </div>
 
@@ -697,7 +718,13 @@ export const Step1ComparisonPanel: React.FC<Step1ComparisonPanelProps> = ({
               <textarea
                 rows={2}
                 value={activeForm.queQuan}
-                onChange={(e) => onUpdateForm({ queQuan: e.target.value })}
+                onChange={(e) => {
+                  const nextQueQuan = e.target.value;
+                  onUpdateForm({
+                    queQuan: nextQueQuan,
+                    noiSinh: extractProvinceFromQueQuan(nextQueQuan),
+                  });
+                }}
                 placeholder="Dòng Quê quán trên VNeID (sau sáp nhập)..."
                 className={inputClass(isFieldFlagged(['quê quán'], activeForm.queQuan))}
               />

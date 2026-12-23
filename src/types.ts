@@ -137,6 +137,7 @@ export interface NhanSuRecord extends EmployeeIntakeInfo, EmployeeIdentityInfo, 
   soCCCD: string;
   ngayCap: string;
   noiCap: string;
+  noiSinh?: string;
   queQuan: string;
   diaChiThuongTru: string;
   soDienThoai: string;
@@ -193,6 +194,7 @@ export interface BatchEmployeeDraft extends EmployeeIntakeInfo, EmployeeIdentity
   soCCCD: string;
   ngayCap?: string;
   noiCap?: string;
+  noiSinh?: string;
   queQuan: string;
   diaChiThuongTru: string;
   nguonDiaChi?: 'VNeID' | 'CCCD';
@@ -306,6 +308,7 @@ export interface DocumentExtractionResult extends EmployeeIdentityInfo, Employee
   ngayCapCCCD?: string;
   noiCap: string;
   noiCapCCCD?: string;
+  noiSinh?: string;
   queQuan: string;
   diaChiThuongTru: string;
   noiThuongTru?: string;

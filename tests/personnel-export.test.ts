@@ -78,13 +78,14 @@ test('Mẫu Biến Động Nhân Sự chuẩn 44 cột khớp chính xác với 
   assert.equal(rowValues[0], 1); // STT
   assert.equal(rowValues[1], 'Đủ hồ sơ'); // Tình trạng hồ sơ
   assert.equal(rowValues[2], 'Bếp FPT Tower'); // Phòng
-  assert.equal(rowValues[4], 'NGUYỄN VĂN MẪU'); // Họ và tên
+  assert.equal(rowValues[4], 'Nguyễn Văn Mẫu'); // Cột E: Họ và tên viết hoa chữ cái đầu
   assert.equal(rowValues[5], '01/11/2026'); // Ngày vào
   assert.equal(rowValues[6], 'Xã Thiện Tân, Huyện Hữu Lũng, Tỉnh Lạng Sơn'); // Cột G: Nguyên quán (CCCD)
   assert.equal(rowValues[7], 'Hà Nội'); // Cột H: Quê quán VNeID (sau sáp nhập)
   assert.equal(rowValues[8], 'Số 10 Phố Duy Tân, P. Dịch Vọng Hậu, Cầu Giấy, Hà Nội'); // Thường trú viết tắt P.
   assert.equal(rowValues[10], '0901234567'); // Điện thoại
   assert.equal(rowValues[12], '001095012345'); // CCCD
+  assert.equal(rowValues[16], 'Hà Nội'); // Cột Q: Nơi sinh (chỉ lấy tên tỉnh/thành phố)
   assert.equal(rowValues[17], 'Đầu Bếp'); // Công việc
   assert.equal(rowValues[18], 'Bếp Trưởng'); // Chức vụ
   assert.equal(rowValues[30], '15/06/2035'); // Note (Ngày hết hạn CCCD)
@@ -101,7 +102,8 @@ test('Mẫu Biến Động Nhân Sự chuẩn 44 cột khớp chính xác với 
   assert.equal(sheet.rowCount, 2);
   assert.equal(sheet.getCell('A1').value, 'STT');
   assert.equal(sheet.getCell('AR1').value, 'Tổng lương'); // Cột 44 là AR
-  assert.equal(sheet.getCell('E2').value, 'NGUYỄN VĂN MẪU');
+  assert.equal(sheet.getCell('E2').value, 'Nguyễn Văn Mẫu');
+  assert.equal(sheet.getCell('Q2').value, 'Hà Nội');
   assert.equal(sheet.getCell('AR2').value, 11433000);
 
   // Kiểm tra tạo CSV có UTF-8 BOM và đầy đủ 44 cột
